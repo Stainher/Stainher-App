@@ -306,7 +306,7 @@
     const groups = new Map();
     const ensure = uid => {
       const key = String(uid || '');
-      if (!groups.has(key)) groups.set(key,{uid:key,nombre:names.get(key)||'Usuario',encDentro:new Set(),encFuera:new Set(),suspendido:new Set(),diasAdicionales:new Set(),he:0,hf:0,vacaciones:new Set(),licencias:new Set(),faltas:new Set(),otros:0,eventos:[],turnos:new Map()});
+      if (!groups.has(key)) groups.set(key,{uid:key,nombre:names.get(key)||'Usuario',encDentro:new Set(),encFuera:0,suspendido:new Set(),diasAdicionales:new Set(),he:0,hf:0,vacaciones:new Set(),licencias:new Set(),faltas:new Set(),otros:0,eventos:[],turnos:new Map()});
       return groups.get(key);
     };
 
@@ -314,7 +314,12 @@
       const g = ensure(ev.user_id);
       const dates = eachDateClipped(String(ev.fecha_inicio || ''),String(ev.fecha_fin || ev.fecha_inicio || ''),range.start,range.end);
       if (ev.tipo === 'encierro_planificado') dates.forEach(d=>g.encDentro.add(d));
-      else if (ev.tipo === 'encierro_no_planificado') dates.forEach(d=>g.encFuera.add(d));
+      else if (ev.tipo === 'encierro_no_planificado') {
+        const quantity = Number(ev.cantidad);
+        if (dates.length) {
+          g.encFuera += Number.isFinite(quantity) && quantity > 0 ? quantity : dates.length;
+        }
+      }
       else if (ev.tipo === 'suspendido_encierro') dates.forEach(d=>g.suspendido.add(d));
       else if (ev.tipo === 'dia_adicional') dates.forEach(d=>g.diasAdicionales.add(d));
       else if (ev.tipo === 'hora_extra') g.he += Number(ev.cantidad) || 0;
@@ -328,7 +333,7 @@
     (sq.data||[]).forEach(shift=>ensure(shift.user_id).turnos.set(String(shift.fecha),String(shift.turno_base||'')));
 
     const rows = [...groups.values()].map(g=>({
-      uid:g.uid,nombre:g.nombre,encDentro:g.encDentro.size,encFuera:g.encFuera.size,suspendido:g.suspendido.size,diasAdicionales:g.diasAdicionales.size,he:g.he,hf:g.hf,vacaciones:g.vacaciones.size,licencias:g.licencias.size,faltas:g.faltas.size,otros:g.otros,
+      uid:g.uid,nombre:g.nombre,encDentro:g.encDentro.size,encFuera:g.encFuera,suspendido:g.suspendido.size,diasAdicionales:g.diasAdicionales.size,he:g.he,hf:g.hf,vacaciones:g.vacaciones.size,licencias:g.licencias.size,faltas:g.faltas.size,otros:g.otros,
       eventos:g.eventos.sort((a,b)=>String(a.fecha_inicio).localeCompare(String(b.fecha_inicio))),turnos:g.turnos
     })).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
     const total = rows.reduce((a,r)=>({nombre:'TOTAL GENERAL',encDentro:a.encDentro+r.encDentro,encFuera:a.encFuera+r.encFuera,suspendido:a.suspendido+r.suspendido,diasAdicionales:a.diasAdicionales+r.diasAdicionales,he:a.he+r.he,hf:a.hf+r.hf,vacaciones:a.vacaciones+r.vacaciones,licencias:a.licencias+r.licencias,faltas:a.faltas+r.faltas,otros:a.otros+r.otros}),{encDentro:0,encFuera:0,suspendido:0,diasAdicionales:0,he:0,hf:0,vacaciones:0,licencias:0,faltas:0,otros:0});
