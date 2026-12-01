@@ -1,7 +1,7 @@
 /* Stainher V15.24 · R177 · cierre operacional de solicitudes. */
 (()=>{
   'use strict';
-  const BUILD='20261201-editar-solicitudes';
+  const BUILD='20261201-enlaces-solicitudes';
   if(window.__STAINHER_REQUEST_CLOSE_R177__===BUILD)return;
   window.__STAINHER_REQUEST_CLOSE_R177__=BUILD;
   const ELIGIBLE=new Set(['otro','permiso','cambio_turno']);
@@ -24,6 +24,7 @@
         display:none!important;
         visibility:hidden!important;
       }
+      #page-solicitudes .request-description-link{color:inherit;text-decoration:underline;overflow-wrap:anywhere}
       #page-solicitudes [data-r178-tabs]{
         width:100%!important;
         box-sizing:border-box!important;
@@ -284,12 +285,47 @@
     }else empty?.remove();
   }
 
+  function linkifyDescription(card){
+    const label=[...card.querySelectorAll('small')].find(node=>node.textContent.trim()==='Motivo / descripción');
+    if(!label)return;
+    const description=label.parentElement;
+    for(const node of [...description.childNodes]){
+      if(node.nodeType!==3)continue;
+      const value=node.nodeValue;
+      const fragment=document.createDocumentFragment();
+      let cursor=0;
+      for(const match of value.matchAll(/https?:\/\/[^\s<>"'\x60]+/gi)){
+        let url=match[0].replace(/[.,;:!?]+$/,'');
+        for(const [open,close] of [['(',')'],['[',']'],['{','}']]){
+          while(url.endsWith(close)&&url.split(close).length>url.split(open).length)url=url.slice(0,-1);
+        }
+        let destination;
+        try{destination=new URL(url)}catch(_){continue}
+        if(!['http:','https:'].includes(destination.protocol))continue;
+        fragment.append(value.slice(cursor,match.index));
+        const link=document.createElement('a');
+        link.className='request-description-link';
+        link.href=destination.href;
+        link.target='_blank';
+        link.rel='noopener noreferrer';
+        link.textContent=url;
+        fragment.append(link);
+        cursor=match.index+url.length;
+      }
+      if(cursor){
+        fragment.append(value.slice(cursor));
+        node.replaceWith(fragment);
+      }
+    }
+  }
+
   function decorate(){
     const page=document.getElementById('page-solicitudes');if(!page)return;
     ensureTabs(page);
     const rows=window.state?.v154Requests||[],cards=[...page.querySelectorAll('.v152-request-card')];
     cards.forEach((card,index)=>{
       const row=rows[index];if(!row)return;
+      linkifyDescription(card);
       // R280: creation date is informational only for Other requests.
       const period=card.querySelector('[data-r133-field="period"]')
         || [...card.children].find(node=>String(node.querySelector?.('small')?.textContent||'').trim().toLowerCase().startsWith('período'));
