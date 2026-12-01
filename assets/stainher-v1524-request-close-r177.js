@@ -1,7 +1,7 @@
 /* Stainher V15.24 · R177 · cierre operacional de solicitudes. */
 (()=>{
   'use strict';
-  const BUILD='20261201-categorias-solicitudes';
+  const BUILD='20261201-editar-solicitudes';
   if(window.__STAINHER_REQUEST_CLOSE_R177__===BUILD)return;
   window.__STAINHER_REQUEST_CLOSE_R177__=BUILD;
   const ELIGIBLE=new Set(['otro','permiso','cambio_turno']);
@@ -318,11 +318,67 @@
     });
   }
 
+  function canEditOperationalRequest(row){
+    return row.tipo==='otro'&&['administrador','recursos_humanos'].includes(role())&&
+      !window.state?.v15PreviewRole&&!window.state?.v15PreviewUser;
+  }
+
+  function openOperationalRequestEditor(row){
+    if(!canEditOperationalRequest(row))return;
+    const root=document.getElementById('modalRoot');
+    if(!root)return;
+    root.innerHTML=`<div class="modal-bg"><div class="modal">
+      <div class="row-between"><h3>Editar solicitud</h3><button class="btn" type="button" data-request-cancel>Cerrar</button></div>
+      <form class="form-grid">
+        <label class="full">Asunto<input class="field" name="asunto" maxlength="120" required value="${esc(row.asunto||'')}"></label>
+        <label class="full">Motivo / descripción<textarea class="field" name="comentario" rows="5" required>${esc(row.comentario||'')}</textarea></label>
+        <label class="full">Categoría<select class="field" name="categoria_operacional"><option value="">Sin categoría</option>${categoryOptions()}</select></label>
+        <div class="full"><button class="btn primary" type="submit">Guardar cambios</button></div>
+      </form>
+    </div></div>`;
+    const form=root.querySelector('form');
+    const cancel=root.querySelector('[data-request-cancel]');
+    cancel.onclick=()=>window.closeModal?.();
+    form.elements.categoria_operacional.value=row.categoria_operacional||'';
+    const initial=Object.fromEntries(new FormData(form));
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(!canEditOperationalRequest(row))return;
+      const button=form.querySelector('[type="submit"]');
+      if(button.disabled)return;
+      const fields=Object.fromEntries(new FormData(form));
+      if(!fields.asunto.trim()||!fields.comentario.trim())return window.toast?.('Completa el asunto y la descripción.','warn');
+      const changes={};
+      for(const key of Object.keys(initial)){
+        if(fields[key]!==initial[key])changes[key]=fields[key].trim()||null;
+      }
+      if(!Object.keys(changes).length){window.closeModal?.();return}
+      button.disabled=cancel.disabled=true;
+      try{
+        const {data,error}=await window.sb.from('solicitudes_v15')
+          .update(changes).eq('id',row.id).eq('tipo','otro')
+          .select('asunto,comentario,categoria_operacional').single();
+        if(error)throw error;
+        Object.assign(row,data);
+      }catch(error){
+        window.toast?.('No se pudo guardar la solicitud: '+(error.message||String(error)),'error');
+        button.disabled=cancel.disabled=false;
+        return;
+      }
+      if(root.contains(form))window.closeModal?.();
+      window.toast?.('Solicitud actualizada.','success');
+      if(document.getElementById('page-solicitudes')?.contains(document.querySelector('.v152-request-grid'))){
+        try{await window.renderSolicitudesV15?.()}
+        catch(error){window.toast?.('Cambios guardados. Actualiza el listado para verlos.','warn')}
+      }
+    };
+  }
+
   function decorateCategory(card,actions,row){
     if(row.tipo!=='otro'||card.querySelector('[data-request-category]'))return;
     const label=document.createElement('label');
     label.dataset.requestCategory='1';
-    if(!['administrador','recursos_humanos'].includes(role())||window.state?.v15PreviewRole||window.state?.v15PreviewUser){
+    if(!canEditOperationalRequest(row)){
       if(row.categoria_operacional)label.textContent=CATEGORIES[row.categoria_operacional];
     }else{
       label.innerHTML=`Categoría <select class="field"><option value="">Sin categoría</option>${categoryOptions()}</select>`;
@@ -347,6 +403,14 @@
       };
     }
     actions.append(label);
+    if(canEditOperationalRequest(row)){
+      const edit=document.createElement('button');
+      edit.type='button';
+      edit.className='btn';
+      edit.textContent='Editar solicitud';
+      edit.onclick=()=>openOperationalRequestEditor(row);
+      actions.append(edit);
+    }
   }
 
   function wrapCategoryCreation(){
