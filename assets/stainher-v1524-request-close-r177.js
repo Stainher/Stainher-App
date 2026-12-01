@@ -1,10 +1,12 @@
 /* Stainher V15.24 · R177 · cierre operacional de solicitudes. */
 (()=>{
   'use strict';
-  const BUILD='20261026-r281-solicitudes-filter-specificity';
+  const BUILD='20261201-categorias-solicitudes';
   if(window.__STAINHER_REQUEST_CLOSE_R177__===BUILD)return;
   window.__STAINHER_REQUEST_CLOSE_R177__=BUILD;
   const ELIGIBLE=new Set(['otro','permiso','cambio_turno']);
+  const CATEGORIES={epp:'EPP',insumos:'Insumos',repuestos:'Repuestos'};
+  const categoryOptions=()=>Object.entries(CATEGORIES).map(([value,label])=>`<option value="${value}">${label}</option>`).join('');
   const role=()=>String(window.v11Role?.()||window.state?.profile?.rol||'').toLowerCase();
   const uid=()=>String(window.state?.session?.user?.id||window.state?.user?.id||'');
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -206,6 +208,15 @@
       tabs=document.createElement('div');tabs.dataset.r178Tabs='1';tabs.className='panel';tabs.style.marginBottom='12px';
       tabs.innerHTML=`<div class="row-between" style="gap:10px;flex-wrap:wrap"><div><b>Solicitudes</b><div class="muted">Cada solicitud se muestra únicamente dentro de su tipo. En Otras puedes separar gestiones activas de finalizadas.</div></div></div><div style="margin-top:10px" data-r179-type-tabs><button class="btn" type="button" data-r179-type="vacaciones">Vacaciones</button><button class="btn" type="button" data-r179-type="permisos">Permisos</button><button class="btn" type="button" data-r179-type="otras">Otras</button></div><div style="margin-top:10px" data-r181-state-tabs hidden><button class="btn primary" type="button" data-r178-tab="activas">Activas</button><button class="btn" type="button" data-r178-tab="finalizadas">Finalizadas <span data-r178-final-count></span></button></div>`;
       grid.insertAdjacentElement('beforebegin',tabs);
+      const category=document.createElement('label');
+      category.dataset.requestCategoryFilter='1';
+      category.style.marginTop='10px';
+      category.innerHTML=`Categoría <select class="field"><option value="">Todas</option><option value="sin_categoria">Sin categoría</option>${categoryOptions()}</select>`;
+      tabs.append(category);
+      category.querySelector('select').onchange=event=>{
+        window.state.requestCategoryFilter=event.target.value;
+        applyTab(page);
+      };
       tabs.querySelectorAll('[data-r178-tab]').forEach(button=>button.addEventListener('click',()=>{
         window.state=window.state||{};window.state.r178SolicitudesTab=button.dataset.r178Tab;
         applyTab(page);
@@ -216,8 +227,6 @@
         applyTab(page);
       }));
     }
-    const rows=window.state?.v154Requests||[],count=rows.filter(x=>String(x.estado||'')==='finalizada').length;
-    const countNode=tabs.querySelector('[data-r178-final-count]');if(countNode)countNode.textContent=count?`(${count})`:'';
     applyTab(page);
   }
   function requestCategory(type){
@@ -232,6 +241,16 @@
     if(!['vacaciones','permisos','otras'].includes(window.state.r179SolicitudesType))window.state.r179SolicitudesType='vacaciones';
     const selected=window.state?.r178SolicitudesTab||'activas',typeSelected=window.state.r179SolicitudesType,rows=window.state?.v154Requests||[],cards=[...page.querySelectorAll('.v152-request-card')];
     const useStateFilter=typeSelected==='otras';
+    const filter=page.querySelector('[data-request-category-filter]');
+    const selectedCategory=window.state.requestCategoryFilter||'';
+    if(filter){
+      filter.style.display=useStateFilter?'block':'none';
+      filter.querySelector('select').value=selectedCategory;
+    }
+    const matchesCategory=row=>!useStateFilter||!selectedCategory||(row.categoria_operacional||'sin_categoria')===selectedCategory;
+    const count=rows.filter(row=>requestCategory(row.tipo)==='otras'&&row.estado==='finalizada'&&matchesCategory(row)).length;
+    const countNode=page.querySelector('[data-r178-final-count]');
+    if(countNode)countNode.textContent=count?`(${count})`:'';
     const stateTabs=page.querySelector('[data-r181-state-tabs]');
     if(stateTabs){
       stateTabs.hidden=!useStateFilter;
@@ -245,7 +264,7 @@
       const category=requestCategory(row.tipo);
       const typeMatch=category===typeSelected;
       const stateMatch=!useStateFilter||(selected==='finalizadas'?isFinal:!isFinal);
-      const show=typeMatch&&stateMatch;
+      const show=typeMatch&&stateMatch&&matchesCategory(row);
       card.dataset.r180RequestId=String(row.id||'');
       card.dataset.r180RequestState=String(row.estado||'');
       card.dataset.r180RequestCategory=category;
@@ -285,6 +304,7 @@
         [...period.querySelectorAll('small')].slice(1).forEach(node=>node.remove());
       }
       const actions=card.querySelector('.v154-request-actions')||card;
+      decorateCategory(card,actions,row);
       actions.querySelectorAll('[data-r177-finalize]').forEach(x=>x.remove());
       card.querySelectorAll('[data-r177-final-info]').forEach(x=>x.remove());
       if(canFinalize(row)){
@@ -298,6 +318,76 @@
     });
   }
 
+  function decorateCategory(card,actions,row){
+    if(row.tipo!=='otro'||card.querySelector('[data-request-category]'))return;
+    const label=document.createElement('label');
+    label.dataset.requestCategory='1';
+    if(!['administrador','recursos_humanos'].includes(role())||window.state?.v15PreviewRole||window.state?.v15PreviewUser){
+      if(row.categoria_operacional)label.textContent=CATEGORIES[row.categoria_operacional];
+    }else{
+      label.innerHTML=`Categoría <select class="field"><option value="">Sin categoría</option>${categoryOptions()}</select>`;
+      const select=label.querySelector('select');
+      select.value=row.categoria_operacional||'';
+      select.onchange=async()=>{
+        const category=select.value||null;
+        select.disabled=true;
+        try{
+          const {data,error}=await window.sb.from('solicitudes_v15')
+            .update({categoria_operacional:category}).eq('id',row.id).eq('tipo','otro')
+            .select('categoria_operacional').single();
+          if(error)throw error;
+          row.categoria_operacional=data.categoria_operacional;
+          const page=card.closest('#page-solicitudes');
+          if(page)applyTab(page);
+          window.toast?.('Categoría actualizada.','success');
+        }catch(error){
+          select.value=row.categoria_operacional||'';
+          window.toast?.('No se pudo actualizar la categoría: '+error.message,'error');
+        }finally{select.disabled=false}
+      };
+    }
+    actions.append(label);
+  }
+
+  function wrapCategoryCreation(){
+    const create=window.v1520CreateOwnRequest;
+    if(typeof create==='function'&&!create.__operationalCategory){
+      const wrapped=async function(request){
+        if(request.tipo!=='otro'||!request.categoria_operacional)return create.apply(this,arguments);
+        const {data,error}=await window.sb.rpc('crear_solicitud_propia_v1520',{
+          p_tipo:request.tipo,p_fecha_inicio:request.fecha_inicio||null,p_fecha_fin:request.fecha_fin||null,
+          p_asunto:request.asunto||null,p_comentario:request.comentario||null,
+          p_firma_solicitante:request.firma_solicitante||null,p_categoria_operacional:request.categoria_operacional
+        });
+        if(error)throw error;
+        return data;
+      };
+      wrapped.__operationalCategory=true;
+      window.v1520CreateOwnRequest=wrapped;
+      try{v1520CreateOwnRequest=wrapped}catch(_){}
+    }
+    const modal=window.v154RequestModal;
+    if(typeof modal!=='function'||modal.__operationalCategory)return;
+    const wrapped=async function(){
+      const result=await modal.apply(this,arguments);
+      const form=document.getElementById('v1522ReqForm');
+      const type=form?.querySelector('[name="tipo"]');
+      if(!type||form.querySelector('[name="categoria_operacional"]'))return result;
+      const label=document.createElement('label');
+      label.className='full';
+      label.innerHTML=`Categoría <select class="field" name="categoria_operacional"><option value="">Sin categoría</option>${categoryOptions()}</select>`;
+      type.closest('label').after(label);
+      const select=label.querySelector('select');
+      const sync=()=>{label.hidden=select.disabled=type.value!=='otro'};
+      type.addEventListener('change',sync);
+      sync();
+      return result;
+    };
+    wrapped.__operationalCategory=true;
+    window.v154RequestModal=window.v152RequestModal=window.v15VacationModal=wrapped;
+    try{v154RequestModal=v152RequestModal=v15VacationModal=wrapped}catch(_){}
+  }
+
   function wrapRender(){
     const current=window.renderSolicitudesV15;if(typeof current!=='function'||current.__r177)return false;
     const wrapped=async function(){const out=await current.apply(this,arguments);decorate();requestAnimationFrame(decorate);return out};
@@ -306,13 +396,13 @@
   }
 
   function install(){
-    mountFilterStyle();wrapStatus();wrapRender();decorate();
+    mountFilterStyle();wrapStatus();wrapRender();wrapCategoryCreation();decorate();
     document.documentElement.classList.remove('stainher-r184-request-loading');
     document.documentElement.classList.add('stainher-r184-request-ready');
     window.addEventListener('stainher:solicitudes-view-r133-ready',()=>{wrapStatus();wrapRender();decorate()});
     window.addEventListener('stainher:request-approver-r135-ready',()=>{wrapStatus();wrapRender();decorate()});
     window.addEventListener('stainher:approved-reroute-r138-ready',()=>{wrapStatus();wrapRender();decorate()});
-    window.addEventListener('stainher:marriage-leave-r171-ready',()=>{wrapStatus();wrapRender();decorate()});
+    window.addEventListener('stainher:marriage-leave-r171-ready',()=>{wrapStatus();wrapRender();wrapCategoryCreation();decorate()});
   }
   window.StainherRequestCloseR177=Object.freeze({install,decorate,canFinalize,version:BUILD});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
