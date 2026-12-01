@@ -6,11 +6,12 @@
  */
 (()=>{
   'use strict';
-  const BUILD='20261102-r318-cristian-exception';
+  const BUILD='20261201-r135-sin-autoreasignacion';
   if(window.__STAINHER_REQUEST_APPROVER_R135__===BUILD)return;
   window.__STAINHER_REQUEST_APPROVER_R135__=BUILD;
 
   const CRISTIAN_EMAIL='clagos@stainher.cl';
+  const CRISTIAN_ACCOUNT_ID='b2a5b1d0-23e4-47a5-9fd3-830fda383d18';
   const ISMAEL_EMAIL='ismael.galvez@stainher.cl';
   let approversPromise=null;
   let installTimer=null;
@@ -63,7 +64,9 @@
   }
 
   async function injectApproverSelector(){
-    if(role()!=='administrador')return false;
+    if(role()!=='administrador'||window.state?.v15PreviewRole||window.state?.v15PreviewUser)return false;
+    const user=window.state?.session?.user;
+    if(user?.id===CRISTIAN_ACCOUNT_ID||String(user?.email||window.state?.profile?.email||'').toLowerCase()===CRISTIAN_EMAIL)return false;
     const form=document.getElementById('v1517RequestForm');
     if(!form||form.querySelector('[data-r135-approver]'))return false;
 
@@ -151,9 +154,8 @@
     const status=String(x?.estado||'');
     if(!['pendiente','pendiente_rrhh','aprobada'].includes(status))return false;
     if(String(x?.tipo||'')==='vacaciones'&&status==='aprobada'&&String(x?.etapa||'')==='finalizada')return false;
-    const cristian=String(window.state?.v135CristianLagosId||'');
-    if(!cristian)return status==='aprobada';
-    return String(x?.aprobador_user_id||'')!==cristian||status==='aprobada';
+    const cristian=String(window.state?.v135CristianLagosId||CRISTIAN_ACCOUNT_ID);
+    return String(x?.aprobador_user_id||'')!==cristian;
   }
 
   function wrapActions(){

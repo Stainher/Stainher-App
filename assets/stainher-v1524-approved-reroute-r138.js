@@ -6,11 +6,12 @@
  */
 (()=>{
   'use strict';
-  const BUILD='20260929-r138-approved-request-reroute';
+  const BUILD='20261201-r138-sin-autoreasignacion';
   if(window.__STAINHER_APPROVED_REROUTE_R138__===BUILD)return;
   window.__STAINHER_APPROVED_REROUTE_R138__=BUILD;
 
   const CRISTIAN_EMAIL='clagos@stainher.cl';
+  const CRISTIAN_ACCOUNT_ID='b2a5b1d0-23e4-47a5-9fd3-830fda383d18';
   let installTimer=null;
 
   function role(){
@@ -27,12 +28,14 @@
     );
   }
   function canReassignApproved(x){
-    if(role()!=='administrador')return false;
+    if(role()!=='administrador'||window.state?.v15PreviewRole||window.state?.v15PreviewUser)return false;
+    const user=window.state?.session?.user;
+    if(user?.id===CRISTIAN_ACCOUNT_ID||String(user?.email||window.state?.profile?.email||'').toLowerCase()===CRISTIAN_EMAIL)return false;
     if(String(x?.estado||'')!=='aprobada')return false;
     if(String(x?.tipo||'')==='justificativo')return false;
     if(isFinalVacation(x))return false;
-    const cristian=targetId();
-    if(cristian&&String(x?.aprobador_user_id||'')===cristian)return false;
+    const cristian=targetId()||CRISTIAN_ACCOUNT_ID;
+    if(String(x?.aprobador_user_id||'')===cristian)return false;
     return true;
   }
 
