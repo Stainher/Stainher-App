@@ -1,7 +1,7 @@
 /* Stainher V15.24 · R177 · cierre operacional de solicitudes. */
 (()=>{
   'use strict';
-  const BUILD='20261201-enlaces-solicitudes';
+  const BUILD='20261201-informe-compras';
   if(window.__STAINHER_REQUEST_CLOSE_R177__===BUILD)return;
   window.__STAINHER_REQUEST_CLOSE_R177__=BUILD;
   const ELIGIBLE=new Set(['otro','permiso','cambio_turno']);
@@ -213,7 +213,14 @@
       category.dataset.requestCategoryFilter='1';
       category.style.marginTop='10px';
       category.innerHTML=`Categoría <select class="field"><option value="">Todas</option><option value="sin_categoria">Sin categoría</option>${categoryOptions()}</select>`;
-      tabs.append(category);
+      const report=document.createElement('button');
+      report.type='button';
+      report.className='btn';
+      report.dataset.requestPurchaseReport='1';
+      report.style.marginTop='10px';
+      report.textContent='Generar informe de compras';
+      report.onclick=downloadPurchaseReport;
+      tabs.append(category,report);
       category.querySelector('select').onchange=event=>{
         window.state.requestCategoryFilter=event.target.value;
         applyTab(page);
@@ -230,6 +237,71 @@
     }
     applyTab(page);
   }
+  function purchaseReportRows(rows){
+    return rows.filter(row=>row.tipo==='otro'&&Object.hasOwn(CATEGORIES,row.categoria_operacional)&&
+      ['aprobada','pendiente'].includes(row.estado)).sort((a,b)=>
+        Number(b.estado==='aprobada')-Number(a.estado==='aprobada')||
+        CATEGORIES[a.categoria_operacional].localeCompare(CATEGORIES[b.categoria_operacional],'es')||
+        String(b.created_at||'').localeCompare(String(a.created_at||'')));
+  }
+
+  function downloadPurchaseReport(){
+    const rows=purchaseReportRows(window.state?.v154Requests||[]);
+    if(!rows.length)return window.toast?.('No hay solicitudes abiertas de EPP, Insumos o Repuestos.','info');
+    const Pdf=window.jspdf?.jsPDF;
+    if(!Pdf)return window.toast?.('No se pudo cargar el generador de PDF.','error');
+    try{
+      const doc=new Pdf({orientation:'portrait',unit:'mm',format:'a4'});
+      const date=new Date();
+      const options={timeZone:'America/Santiago'};
+      const cut=new Intl.DateTimeFormat('es-CL',{...options,dateStyle:'short'}).format(date);
+      const filenameDate=new Intl.DateTimeFormat('sv-SE',options).format(date);
+      const approved=rows.filter(row=>row.estado==='aprobada').length;
+      doc.autoTable({
+        startY:38,margin:{top:38,right:12,bottom:17,left:12},
+        head:[['','Estado / categoría','Solicitud y detalle','Fecha / ref.']],
+        body:rows.map(row=>[
+          '',
+          (row.estado==='aprobada'?'Aprobada':'Pendiente de aprobación')+'\n'+CATEGORIES[row.categoria_operacional],
+          [row.asunto||'Solicitud',row.comentario].filter(Boolean).join('\n'),
+          [row.created_at?new Intl.DateTimeFormat('es-CL',{...options,dateStyle:'short'}).format(new Date(row.created_at)):'',String(row.id||'').slice(0,8).toUpperCase()].filter(Boolean).join('\n')
+        ]),
+        styles:{fontSize:9,cellPadding:2.6,overflow:'linebreak',valign:'top'},
+        headStyles:{fillColor:[20,28,36]},
+        columnStyles:{0:{cellWidth:9},1:{cellWidth:40},3:{cellWidth:25}},
+        rowPageBreak:'avoid',
+        didDrawCell({section,column,cell,row}){
+          if(section==='body'&&column.index===0&&row.raw[1]){
+            doc.setDrawColor(80,105,125);
+            doc.rect(cell.x+2.5,cell.y+3,3.5,3.5);
+          }
+        },
+        didDrawPage(){
+          doc.setFillColor(20,28,36);
+          doc.rect(0,0,210,31,'F');
+          doc.setFillColor(239,91,42);
+          doc.rect(0,31,210,1.3,'F');
+          doc.setTextColor(255);
+          doc.setFont('helvetica','bold');
+          doc.setFontSize(11);
+          doc.text('STAINHER ASCENSORES  /  DIVISIÓN ANDINA',12,9);
+          doc.setFontSize(16);
+          doc.text('Lista de compras pendientes',12,18);
+          doc.setFont('helvetica','normal');
+          doc.setFontSize(9);
+          doc.text(`Corte ${cut} | ${approved} aprobadas | ${rows.length-approved} pendientes de aprobación`,12,25);
+          doc.setTextColor(70,90,105);
+          doc.setFontSize(8);
+          doc.text('Proveedor / observaciones: __________________________________________',12,287);
+          doc.text(String(doc.internal.getCurrentPageInfo().pageNumber),198,287,{align:'right'});
+        }
+      });
+      doc.save(`Lista_Compras_Stainher_${filenameDate}.pdf`);
+    }catch(error){
+      window.toast?.('No se pudo generar el informe: '+error.message,'error');
+    }
+  }
+
   function requestCategory(type){
     type=String(type||'');
     if(type==='vacaciones')return 'vacaciones';
@@ -242,6 +314,8 @@
     if(!['vacaciones','permisos','otras'].includes(window.state.r179SolicitudesType))window.state.r179SolicitudesType='vacaciones';
     const selected=window.state?.r178SolicitudesTab||'activas',typeSelected=window.state.r179SolicitudesType,rows=window.state?.v154Requests||[],cards=[...page.querySelectorAll('.v152-request-card')];
     const useStateFilter=typeSelected==='otras';
+    const report=page.querySelector('[data-request-purchase-report]');
+    if(report)report.hidden=!useStateFilter;
     const filter=page.querySelector('[data-request-category-filter]');
     const selectedCategory=window.state.requestCategoryFilter||'';
     if(filter){
