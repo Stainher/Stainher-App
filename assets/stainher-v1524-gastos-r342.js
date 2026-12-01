@@ -10,6 +10,7 @@ const money=v=>'$'+Math.round(Number(v)||0).toLocaleString('es-CL');
 const month=()=>new Date().toLocaleDateString('en-CA').slice(0,7);
 const isManager=()=>['administrador'].includes(String(window.state?.profile?.rol||'').toLowerCase())&&!window.state?.v15PreviewRole;
 const isVisible=()=>['administrador','gerente'].includes(String(window.state?.profile?.rol||'').toLowerCase())&&!window.state?.v15PreviewRole;
+let previousBalance=null;
 let period=month(),rows=[],people=[],transfers=[],unpaidRows=[],transferPerson='',subtab='historial',editing=null,loading=false;
 function style(){
 if(document.getElementById('r342-css'))return;
@@ -18,6 +19,7 @@ const x=document.createElement('style');x.id='r342-css';x.textContent=`
 #contractContent .r342-kpi{border:1px solid rgba(255,255,255,.16)!important;border-radius:12px;padding:15px 16px;min-height:86px;box-sizing:border-box;background:linear-gradient(135deg,#103b63 0%,#17598e 55%,#2276ab 100%)!important;box-shadow:0 5px 14px rgba(15,41,68,.12);color:#ffffff!important}
 #contractContent .r342-kpi small,#contractContent .r342-kpi small *{display:block;color:#eaf4ff!important;opacity:1!important;font-size:12px!important;font-weight:600!important;line-height:1.35!important;margin-bottom:7px}
 #contractContent .r342-kpi strong,#contractContent .r342-kpi strong *{display:block;color:#ffffff!important;opacity:1!important;font-size:clamp(20px,2.2vw,29px)!important;line-height:1.15!important;font-weight:800!important;font-variant-numeric:tabular-nums!important;text-shadow:0 1px 2px rgba(0,0,0,.16)}
+#contractContent .r342-previous-balance{margin:0 0 12px;font-size:13px;color:var(--muted,#526779)}
 #contractContent .r342-kpi:hover{filter:brightness(1.06)}
 #contractContent .r342-kpi-state::after{content:"";display:inline-block;width:9px;height:9px;margin-inline-start:8px;border-radius:50%;vertical-align:middle;background:var(--r342-state-color)}
 #contractContent .r342-kpi-pending{--r342-state-color:#ff7070}
@@ -115,7 +117,11 @@ if(typeof c==='function'&&!c.__gastosR342){const w=function(){const result=c.app
 }
 async function load(){
 if(!window.sb)throw Error('Conexión Supabase no disponible');
-const a=await window.sb.from(TABLE).select('*').gte('fecha',period+'-01').lt('fecha',nextMonth(period)).order('fecha',{ascending:false});
+const [a,balance]=await Promise.all([
+ window.sb.from(TABLE).select('*').gte('fecha',period+'-01').lt('fecha',nextMonth(period)).order('fecha',{ascending:false}),
+ loadPreviousBalance(period).catch(()=>null)
+]);
+previousBalance=balance;
 if(a.error)throw a.error;rows=a.data||[];
 if(subtab==='reembolsos'){
  transfers=await periodTransfers(rows);
@@ -148,8 +154,28 @@ async function periodTransfers(expenses){
  return result.sort((a,b)=>b.fecha.localeCompare(a.fecha)||String(a.id).localeCompare(String(b.id)));
 }
 function nextMonth(s){const [y,m]=s.split('-').map(Number);return new Date(Date.UTC(y,m,1)).toISOString().slice(0,10)}
+function previousPeriod(selected){
+ const [year,monthNumber]=selected.split('-').map(Number);
+ const date=new Date(Date.UTC(year,monthNumber-2,1));
+ return {start:date.toISOString().slice(0,10),label:new Intl.DateTimeFormat('es-CL',{month:'long',year:'numeric',timeZone:'UTC'}).format(date)};
+}
+function pendingAmount(expense){
+ return Math.max(0,Number(expense.monto)-Number(expense.reembolso_personal_monto||0));
+}
+async function loadPreviousBalance(selected){
+ const {start}=previousPeriod(selected);
+ const pageSize=500;
+ let balance=0;
+ for(let offset=0;;offset+=pageSize){
+  const {data,error}=await window.sb.from(TABLE).select('monto,reembolso_personal_monto,anulado')
+   .gte('fecha',start).lt('fecha',selected+'-01').order('id').range(offset,offset+pageSize-1);
+  if(error)throw error;
+  for(const expense of data||[])if(!expense.anulado)balance+=pendingAmount(expense);
+  if(!data||data.length<pageSize)return balance;
+ }
+}
 function totals(){
-const all=rows.filter(r=>!r.anulado);return {total:all.reduce((s,r)=>s+Number(r.monto),0),personal:all.reduce((s,r)=>s+Math.max(0,Number(r.monto)-Number(r.reembolso_personal_monto||0)),0),devuelto:all.reduce((s,r)=>s+Math.min(Number(r.monto),Number(r.reembolso_personal_monto||0)),0)}
+const all=rows.filter(r=>!r.anulado);return {total:all.reduce((s,r)=>s+Number(r.monto),0),personal:all.reduce((s,r)=>s+pendingAmount(r),0),devuelto:all.reduce((s,r)=>s+Math.min(Number(r.monto),Number(r.reembolso_personal_monto||0)),0)}
 }
 function transferStatus(row){
  if(Number(row.reembolso_personal_monto)>=Number(row.monto)){
@@ -162,6 +188,7 @@ function transferStatus(row){
 function header(){
 const t=totals();return `<div class="r342-toolbar"><div class="r349-toolbar-intro"><h3>Gastos Operacionales</h3><div class="r342-note">Contrato 4600029879 · Los reembolsos no duplican el gasto.</div></div><label class="r349-period-label">Mes ${r345MonthSelector()}</label>${isManager()?'<button type="button" class="btn primary" data-r342="new">+ Registrar gasto</button>':''}<button type="button" class="btn" data-r342="pdf">Generar informe PDF</button></div>
 <div class="r342-grid"><div class="r342-kpi"><small>Total del mes</small><strong>${money(t.total)}</strong></div><div class="r342-kpi"><small class="r342-kpi-state ${t.personal>0?'r342-kpi-pending':'r342-kpi-clear'}">${t.personal>0?'Pendiente al personal':'Sin pendientes'}</small><strong>${money(t.personal)}</strong></div><div class="r342-kpi"><small class="r342-kpi-state r342-kpi-returned">Devuelto al personal</small><strong>${money(t.devuelto)}</strong></div></div>
+<p class="r342-previous-balance">Saldo pendiente de ${esc(previousPeriod(period).label)} <strong>${previousBalance===null?'No disponible':money(previousBalance)}</strong></p>
 <div class="r342-actions"><button class="btn ${subtab==='historial'?'primary':''}" data-r342="history">Historial</button><button class="btn ${subtab==='reembolsos'?'primary':''}" data-r342="reimb">Reembolsos</button></div>`}
 function history(){
 const filtered=rows.filter(r=>!r.anulado);
