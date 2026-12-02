@@ -406,7 +406,7 @@ if(cmd==='pdf')await report(b);
 async function loadBillingAnnexes(doc, expenses){
  const annexes=[];
  for(const expense of expenses){
-  if(!expense.ofertable_codelco||!['boleta','factura'].includes(expense.tipo_documento))continue;
+  if(!['boleta','factura'].includes(expense.tipo_documento))continue;
   const entry={expense,status:'Sin archivo adjunto'};
   annexes.push(entry);
   if(!expense.comprobante_path)continue;
@@ -545,7 +545,7 @@ async function report(button){
    ]);
   const annexes=await loadBillingAnnexes(doc,current);
   if(annexes.length){
-   section('Anexos de cobro a Codelco');
+   section('Boletas y facturas del mes');
    table(['Fecha','Documento','Detalle de gasto','Respaldo'],[78,156,usable-390,156],annexes,
     ({expense,status})=>[CL(expense.fecha),expense.tipo_documento+' '+(expense.numero_documento||''),expense.detalle,status]);
    for(const {expense,status,image,pages:sourcePages} of annexes){
@@ -554,7 +554,7 @@ async function report(button){
      sourcePages.forEach(sourcePage=>doc.addPage(sourcePage));
      continue;
     }
-    newPage('Respaldo de gastos cobrados a Codelco');
+    newPage('Respaldo de gastos operacionales');
     section('Anexo - '+expense.tipo_documento+' '+(expense.numero_documento||''));
     put(CL(expense.fecha)+' | '+expense.detalle,L,y,9,normal,muted,usable);
     y-=18;
