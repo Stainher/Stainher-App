@@ -401,9 +401,55 @@ if(cmd==='view-transfer-proof'){
 if(cmd==='cancel-transfer'&&isManager()){const t=transfers.find(x=>x.id===id);if(!t||t.anulada)return;const reason=prompt('Motivo de anulación de transferencia:');if(reason===null)return;if(reason.trim().length<5)return window.toast?.('Ingrese un motivo válido.','error');if(!confirm('¿Anular la transferencia completa y liberar todas sus boletas, incluidas las de otros meses?'))return;const out=await window.sb.rpc('anular_transferencia_gastos_r352',{p_transferencia:id,p_motivo:reason.trim()});if(out.error)return window.toast?.(out.error.message,'error');window.toast?.('Transferencia anulada y boletas liberadas.','success');await render();return}
 if(cmd==='file'&&r?.comprobante_path){const q=await window.sb.storage.from(BUCKET).createSignedUrl(r.comprobante_path,60);if(q.error)return window.toast?.(q.error.message,'error');window.open(q.data.signedUrl,'_blank','noopener')}
 if(cmd==='void'&&r&&isManager()){if(r.transferencia_id)return window.toast?.('El gasto está vinculado a una transferencia y no puede anularse.','error');const reason=prompt('Motivo de anulación (el historial se conserva):');if(!reason?.trim())return;const q=await window.sb.from(TABLE).update({anulado:true,motivo_anulacion:reason.trim()}).eq('id',r.id);if(q.error)return window.toast?.(q.error.message,'error');render()}
-if(cmd==='pdf')report();
+if(cmd==='pdf')await report(b);
 }
-async function report(){
+async function loadBillingAnnexes(doc, expenses){
+ const annexes=[];
+ for(const expense of expenses){
+  if(!expense.ofertable_codelco||!['boleta','factura'].includes(expense.tipo_documento))continue;
+  const entry={expense,status:'Sin archivo adjunto'};
+  annexes.push(entry);
+  if(!expense.comprobante_path)continue;
+  try{
+   const {data,error}=await window.sb.storage.from(BUCKET).download(expense.comprobante_path);
+   if(error)throw error;
+   if(!data)throw Error('Archivo vacío');
+   const bytes=await data.arrayBuffer();
+   const mime=expense.comprobante_mime||data.type;
+   if(mime==='application/pdf'||new TextDecoder('ascii').decode(bytes.slice(0,5))==='%PDF-'){
+    const source=await window.PDFLib.PDFDocument.load(bytes);
+    entry.pages=await doc.copyPages(source,source.getPageIndices());
+    if(!entry.pages.length)throw Error('PDF sin páginas');
+   }else if(mime==='image/png'){
+    entry.image=await doc.embedPng(bytes);
+   }else if(mime==='image/jpeg'){
+    entry.image=await doc.embedJpg(bytes);
+   }else{
+    const bitmap=await createImageBitmap(data);
+    try{
+     const canvas=document.createElement('canvas');
+     const scale=Math.min(1,2200/Math.max(bitmap.width,bitmap.height));
+     canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+     canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+     const context=canvas.getContext('2d');
+     context.fillStyle='#ffffff';
+     context.fillRect(0,0,canvas.width,canvas.height);
+     context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+     entry.image=await doc.embedJpg(canvas.toDataURL('image/jpeg',.93));
+    }finally{bitmap.close()}
+   }
+   entry.status='Incluido';
+  }catch(error){
+   entry.status='No se pudo incorporar';
+   console.warn('[Gastos Operacionales] Anexo no disponible',expense.id,error);
+  }
+ }
+ return annexes;
+}
+
+async function report(button){
+ button.disabled=true;
+ const selectedPeriod=period;
  const current=rows.filter(r=>!r.anulado);
  const totals=(()=>{const sum=key=>current.reduce((s,r)=>s+Number(r[key]||0),0);return {total:sum('monto'),personal:current.reduce((s,r)=>s+Math.max(0,Number(r.monto)-Number(r.reembolso_personal_monto||0)),0),devuelto:sum('reembolso_personal_monto')}})();
  try{
@@ -416,7 +462,7 @@ async function report(){
   const W=841.89,H=595.28,L=37,R=37,usable=W-L-R;
   const ink=rgb(.10,.15,.22),muted=rgb(.36,.43,.52),navy=rgb(.075,.11,.15),slate=rgb(.14,.18,.24),orange=rgb(.96,.30,.12),white=rgb(1,1,1),stripe=rgb(.95,.96,.97),line=rgb(.84,.87,.90);
   const safe=v=>String(v??'').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[\u2013\u2014]/g,'-').replace(/[^\x20-\xFF]/g,'?');
-  const monthName=new Intl.DateTimeFormat('es-CL',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(period+'-01T12:00:00Z'));
+  const monthName=new Intl.DateTimeFormat('es-CL',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(selectedPeriod+'-01T12:00:00Z'));
   const CL=v=>{const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:String(v||'-')};
   const emitDate=new Intl.DateTimeFormat('es-CL',{dateStyle:'medium',timeZone:'America/Santiago'}).format(new Date());
   const fit=(value,font,size,maxWidth)=>{
@@ -429,11 +475,11 @@ async function report(){
   function put(str,x,baseline,size=9,font=normal,color=ink,maxWidth){
    page.drawText(maxWidth?fit(str,font,size,maxWidth):safe(str),{x,y:baseline,font,size,color});
   }
-  function newPage(){
+  function newPage(title='Informe Mensual de Gastos Operacionales'){
    page=doc.addPage([W,H]);pages.push(page);
    page.drawRectangle({x:0,y:H-119,width:W,height:119,color:navy});
    put('STAINHER ASCENSORES LTDA.',L,H-41,19,bold,white);
-   put('Informe Mensual de Gastos Operacionales',L,H-67,12,bold,white);
+   put(title,L,H-67,12,bold,white);
    put('Contrato 4600029879 - Codelco División Andina',L,H-88,9,normal,white);
    put(safe(monthName).toUpperCase(),W-R-140,H-62,10,bold,white,140);
    page.drawRectangle({x:0,y:H-124,width:W,height:5,color:orange});
@@ -497,18 +543,41 @@ async function report(){
    [96,140,140,246,usable-622],grouped,t=>[
     CL(t.fecha),t.realizado_por_nombre,t.pagado_por,t.documents.join(', '),money(t.periodTotal)
    ]);
-  pages.forEach((p,i)=>{
+  const annexes=await loadBillingAnnexes(doc,current);
+  if(annexes.length){
+   section('Anexos de cobro a Codelco');
+   table(['Fecha','Documento','Detalle de gasto','Respaldo'],[78,156,usable-390,156],annexes,
+    ({expense,status})=>[CL(expense.fecha),expense.tipo_documento+' '+(expense.numero_documento||''),expense.detalle,status]);
+   for(const {expense,status,image,pages:sourcePages} of annexes){
+    if(status!=='Incluido')continue;
+    if(sourcePages){
+     sourcePages.forEach(sourcePage=>doc.addPage(sourcePage));
+     continue;
+    }
+    newPage('Respaldo de gastos cobrados a Codelco');
+    section('Anexo - '+expense.tipo_documento+' '+(expense.numero_documento||''));
+    put(CL(expense.fecha)+' | '+expense.detalle,L,y,9,normal,muted,usable);
+    y-=18;
+    const size=image.scaleToFit(usable,y-46);
+    page.drawImage(image,{x:L+(usable-size.width)/2,y:y-size.height,...size});
+   }
+  }
+  const allPages=doc.getPages();
+  pages.forEach(p=>{
+   const i=allPages.indexOf(p);
    p.drawLine({start:{x:L,y:34},end:{x:W-R,y:34},thickness:.5,color:line});
    p.drawText(safe('STAINHER ASCENSORES LTDA.  |  Emitido '+emitDate),{x:L,y:19,size:8,font:normal,color:muted});
-   p.drawText('Página '+(i+1)+' de '+pages.length,{x:W-R-80,y:19,size:8,font:normal,color:muted});
+   p.drawText('Página '+(i+1)+' de '+allPages.length,{x:W-R-80,y:19,size:8,font:normal,color:muted});
   });
   const bytes=await doc.save();
   const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
-  const anchor=document.createElement('a');anchor.href=url;anchor.download='STAINHER_GASTOS_'+period.replace('-','_')+'.pdf';
+  const anchor=document.createElement('a');anchor.href=url;anchor.download='STAINHER_GASTOS_'+selectedPeriod.replace('-','_')+'.pdf';
   document.body.appendChild(anchor);anchor.click();anchor.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
-  window.toast?.('Informe PDF institucional generado.','success');
+  const missing=annexes.filter(entry=>entry.status!=='Incluido').length;
+  window.toast?.(missing?'Informe descargado con '+missing+' respaldo(s) sin incorporar. Revisa el índice de anexos.':'Informe PDF institucional generado.',missing?'warn':'success');
  }catch(e){window.toast?.('No fue posible generar el informe PDF: '+e.message,'error')}
+ finally{button.disabled=false}
 }
 function install(){
  if(!isVisible())return;
