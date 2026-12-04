@@ -10,9 +10,9 @@ const PDFLIB_URL="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.j
 const PDFLIB_FALLBACK_URL="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js";
 const PDF_ASSET_BASE=new URL("./",document.currentScript?.src||new URL("assets/",location.href)).href;
 const RF_COORD={
- RF01:[0,0],RF02:[1,0],RF03:[2,0],RF04:[3,0],RF05:[4,0],RF07:[6,0],RF08:[7,0],
+ RF01:[0,0],RF02:[1,0],RF03:[2,0],RF04:[3,0],RF05:[4,0],RF06:[5,0],RF07:[6,0],RF08:[7,0],
  RF09:[0,1],RF10:[1,1],RF11:[2,1],RF12:[3,1],RF13:[4,1],RF14:[5,1],RF15:[6,1],RF16:[7,1],
- RF17:[0,2],RF18:[1,2],RF19:[2,2],RF22:[5,2],RF23:[6,2],RF24:[7,2],
+ RF17:[0,2],RF18:[1,2],RF19:[2,2],RF20:[3,2],RF22:[5,2],RF23:[6,2],RF24:[7,2],
  RF25:[0,3],RF30:[5,3]
 };
 const cache={ready:null};
@@ -172,6 +172,14 @@ async function buildPdf(record){
  draw(record.turno,376,96,8,70);
  draw(clip(record.supervisor,70),681,96,8,196);
  draw(String(record.asistentes??""),1053,96,8,90);
+ // La plantilla deja vacías las celdas de RF06 y RF20.
+ for(const [code,label] of [["RF06","Incendio"],["RF20","Sílice"]]){
+  const [column,row]=RF_COORD[code];
+  const x=33+141.7*column,top=136.5+23.8*row;
+  pg.drawRectangle({x,y:pg.getHeight()-top-9,width:8,height:8,borderWidth:0.6,borderColor:lib.rgb(0.12,0.18,0.30)});
+  draw(code,x+12,top,7);
+  draw(label,x+39,top,7);
+ }
  for(const rf of record.riesgos||[]){
   const pos=RF_COORD[rf];if(!pos)throw Error("RF no presente en la portada del RIT: "+rf);
   cross(33+141.7*pos[0],136.5+23.8*pos[1]);

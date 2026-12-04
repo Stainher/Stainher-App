@@ -102,7 +102,7 @@
   window.__STAINHER_RIT_R331_LOADER__=true;
   const tag=document.createElement('script');
   const src=document.currentScript?.src||location.href;
-  tag.src=new URL('stainher-v1524-rit-r331.js',src).href+'?build=r391-20261106-rit-hidden&release=r416';
+  tag.src=new URL('stainher-v1524-rit-r331.js',src).href+'?build=r391-20261106-rit-hidden&release=r416&rf=20261204';
   tag.async=false;tag.dataset.stainherModule='stainher-v1524-rit-r331.js';
   tag.onerror=()=>console.error('[Stainher RIT] Falló la carga del asistente R331');
   document.head.appendChild(tag);
@@ -114,7 +114,7 @@
  window.__STAINHER_RIT_PDF_R331_LOADER__=true;
  const script=document.createElement('script');
  const src=document.currentScript?.src||location.href;
- script.src=new URL('stainher-v1524-rit-pdf-r331.js',src).href+'?build=r341-20261103';
+ script.src=new URL('stainher-v1524-rit-pdf-r331.js',src).href+'?build=r341-20261103&rf=20261204';
  script.async=false;script.dataset.stainherModule='stainher-v1524-rit-pdf-r331.js';
  script.onerror=()=>console.error('[Stainher RIT] Falló la carga del motor PDF.');
  document.head.appendChild(script);

@@ -34,7 +34,11 @@ test("RIT: monta, selecciona asistentes, evalúa actividad y guarda borrador",as
   await page.locator('[data-act="next"]').click();
   assert.match(await page.locator("#rt-message").innerText(),/seleccionar los riesgos/);
   assert.match(await page.locator(".rt-steps").innerText(),/Etapa 2/);
-  await page.locator('[data-risk="RF01"]').check();
+  for(const [code,label] of [["RF01","Energía eléctrica"],["RF06","Incendio"],["RF20","Sílice"]]){
+   const box=page.getByLabel(code+" · "+label,{exact:true});
+   assert.equal(await box.isChecked(),false);
+   await box.check();
+  }
   await page.locator('[data-act="next"]').click();
   await page.locator('[data-act="next"]').click();
   assert.match(await page.locator("#rt-message").innerText(),/descripción/);
@@ -48,8 +52,8 @@ test("RIT: monta, selecciona asistentes, evalúa actividad y guarda borrador",as
   assert.match(await page.locator("#rt-message").innerText(),/Materiales marcado No/);
   await page.locator('[data-item="Materiales"]').selectOption("si");
   await page.locator('[data-act="next"]').click();
-  await page.locator('[data-key="rf"]').selectOption("RF01");
-  await page.locator('[data-key="riesgo"]').fill("Contacto con energía eléctrica");
+  await page.locator('[data-key="rf"]').selectOption("RF06");
+  await page.locator('[data-key="riesgo"]').fill("Incendio");
   await page.locator('[data-key="consecuencia"]').fill("Quemaduras");
   await page.locator('[data-key="controles"]').fill("Bloqueo y verificación de energía cero");
   await page.locator('[data-act="save"]').click();
@@ -58,8 +62,8 @@ test("RIT: monta, selecciona asistentes, evalúa actividad y guarda borrador",as
   assert.equal(item.estado,"borrador");
   assert.equal(item.asistentes,2);
   assert.equal(item.participantes.length,2);
-  assert.deepEqual(item.riesgos,["RF01"]);
-  assert.equal(item.actividades[0].riesgos[0].rf,"RF01");
+  assert.deepEqual(item.riesgos,["RF01","RF06","RF20"]);
+  assert.equal(item.actividades[0].riesgos[0].rf,"RF06");
   assert.equal(item.actividades[0].preparacion.EPP,"si");
  }finally{await browser.close()}
 });
