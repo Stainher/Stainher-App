@@ -11,10 +11,10 @@ test("RIT proposal dates: no native date controls, independent selections",async
   const page=await browser.newPage({viewport});
   await page.setContent('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0"><section id="page-liderazgo" style="width:100%;max-width:100%;box-sizing:border-box"></section></body></html>');
   await page.evaluate(()=>{
-   window.state={session:{user:{id:"test"}},profile:{nombre:"Supervisor Test"}};
+   window.state={session:{user:{id:"test"}},profile:{rol:"supervisor",nombre:"Supervisor Test"}};
    window.__savedRIT=[];
    window.sb={from(name){
-    if(name==="dotacion_contrato")return {select(){return {eq(){return {order(){return Promise.resolve({data:[{id:"a",nombre:"Técnico A",cargo:"Técnico"}],error:null})}}}}}};
+    if(name==="dotacion_contrato")return {select(){return {eq(){return {order(){return Promise.resolve({data:[{id:"sup",nombre:"Supervisor Test",cargo:"Supervisor"},{id:"a",nombre:"Técnico A",cargo:"Técnico"}],error:null})}}}}}};
     if(name==="rit_reuniones")return {insert(payload){window.__savedRIT.push(payload);return {select(){return {single(){return Promise.resolve({data:{id:"saved",estado:"borrador"},error:null})}}}}}};
     throw Error("Unexpected table "+name);
    }};

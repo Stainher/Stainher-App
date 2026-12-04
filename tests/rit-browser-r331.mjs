@@ -11,11 +11,11 @@ test("RIT: monta, selecciona asistentes, evalúa actividad y guarda borrador",as
   const page=await browser.newPage();
   await page.setContent('<html><head></head><body><section id="page-liderazgo"></section></body></html>');
   await page.evaluate(()=>{
-   window.state={session:{user:{id:"11111111-1111-1111-1111-111111111111"}},profile:{nombre:"Supervisor de Prueba"}};
+   window.state={session:{user:{id:"11111111-1111-1111-1111-111111111111"}},profile:{rol:"supervisor",nombre:"Supervisor de Prueba"}};
    window.__savedRIT=[];
    window.sb={from(table){
     if(table==="dotacion_contrato")return {select(){return {eq(){return {order(){return Promise.resolve({data:[
-     {id:"a",nombre:"Técnico A",cargo:"Técnico"},{id:"b",nombre:"Técnico B",cargo:"Técnico"}
+     {id:"sup",nombre:"Supervisor de Prueba",cargo:"Supervisor"},{id:"a",nombre:"Técnico A",cargo:"Técnico"},{id:"b",nombre:"Técnico B",cargo:"Técnico"}
     ],error:null})}}}}}};
     if(table==="rit_reuniones")return {insert(payload){window.__savedRIT.push(payload);return {select(){return {single(){return Promise.resolve({data:{id:"rit-test",estado:"borrador"},error:null})}}}}}};
     throw Error("Tabla inesperada "+table);

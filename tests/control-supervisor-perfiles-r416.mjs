@@ -49,7 +49,7 @@ test('Los perfiles activos pueden seleccionar y registrar al responsable desde l
             from(table){
               let single=false;
               const chain=new Proxy({}, {get(_target,key){
-                if(key==='then') return resolve=>resolve({data:table==='perfiles'&&single?qaProfiles[0]:table==='liderazgo_plantillas_v1512'?[qaTemplate]:table==='liderazgo_cumplimiento'?qaRecords:[],error:null,count:0});
+                if(key==='then') return resolve=>resolve({data:table==='dotacion_contrato'?qaProfiles.map(p=>({...p,cargo:p.rol})):table==='perfiles'&&single?qaProfiles[0]:table==='liderazgo_plantillas_v1512'?[qaTemplate]:table==='liderazgo_cumplimiento'?qaRecords:[],error:null,count:0});
                 return (...args)=>{
                   if(key==='single'||key==='maybeSingle')single=true;
                   if(key==='insert')window.qaWrites.push({table,payload:args[0]});
@@ -150,7 +150,8 @@ test('Los perfiles activos pueden seleccionar y registrar al responsable desde l
     await selectPerson('v416GenericSupervisor',profiles[1]);
     await page.evaluate(() => {closeModal();v1512LeadSwitch('controles');StainherRITModalR390.mount();});
     await page.locator('#stainher-rit-card-r389 [data-r390-action="open"]').click();
-    await selectPerson('v416RitSupervisor',profiles[2],true);
+    await selectPerson('v416RitSupervisor',profiles[0],true);
+    assert.deepEqual(await page.locator('#v416RitSupervisor option').allTextContents(),['Seleccionar supervisor',profiles[0].nombre]);
   } finally {
     await browser.close();
   }

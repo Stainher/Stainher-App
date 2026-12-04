@@ -7,7 +7,7 @@ const RF=[["RF01","Energía eléctrica"],["RF02","Trabajo en altura"],["RF03","M
 const ITEMS=["Instructivos","Materiales","Herramientas","EPP"];
 const S=["Datos generales","Riesgos de fatalidad","Actividades y preparación","Análisis y controles","Aportes y reconocimientos","Revisión y cierre"];
 const blank=()=>({nombre:"",preparacion:{},riesgos:[{rf:"",riesgo:"",consecuencia:"",controles:""}]});
-const initial=()=>({fecha:new Date().toLocaleDateString("en-CA"),turno:"A",centro:"Codelco Andina",gerencia:"GSER",empresa:"STAINHER",area:"",supervisor:window.state?.profile?.nombre||"",asistentes:0,participantes:[],riesgos:[],actividades:[blank()],aportes:[],reconocimientos:[],estado:"borrador"});
+const initial=()=>({fecha:new Date().toLocaleDateString("en-CA"),turno:"A",centro:"Codelco Andina",gerencia:"GSER",empresa:"STAINHER",area:"",supervisor:window.state?.profile?.rol==="supervisor"?window.state.profile.nombre:"",asistentes:0,participantes:[],riesgos:[],actividades:[blank()],aportes:[],reconocimientos:[],estado:"borrador"});
 let record=initial(),stage=0,view="wizard",busy=false,staff=null,staffError="",calendarOpen=false,calendarMonth=record.fecha.slice(0,7),calendarTarget="fecha";
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const host=()=>document.getElementById("page-liderazgo");
@@ -71,6 +71,14 @@ function dateField(target="fecha"){
 function field(label,key,type="text",extra=""){
  return '<label>'+esc(label)+'<input data-field="'+key+'" type="'+type+'" value="'+esc(record[key])+'" '+extra+'></label>';
 }
+function supervisorNames(){
+ return [...new Set((staff||[]).filter(person=>/^supervisor(?:a)?\b/i.test(String(person.cargo||"").trim())).map(person=>person.nombre).filter(Boolean))];
+}
+function supervisorMarkup(){
+ const names=supervisorNames();
+ const prompt=staff===null?"Cargando supervisores…":names.length?"Seleccionar supervisor":"Sin supervisores activos";
+ return '<label>Supervisor a cargo<select id="v416RitSupervisor" data-field="supervisor">'+opt([["",prompt],...names.map(name=>[name,name])],record.supervisor)+'</select></label>';
+}
 function participantMarkup(){
  if(staff===null)return '<p class="rt-info">Cargando dotación…</p>';
  if(staffError)return '<p class="rt-error">'+esc(staffError)+'</p><p class="rt-info">Puede ingresar la cantidad manual mientras se revisa el acceso.</p>';
@@ -88,7 +96,7 @@ function markup(){
 let h='<div class="rt-bar"><h3>Reunión de Inicio de Turno (RIT)</h3><div class="rt-row"><button data-act="new">Nuevo RIT</button><button data-act="history">Historial</button></div></div>';
 if(view==="history")return h+'<div class="rt-box"><p class="rt-info" id="rt-template-state">Verificando plantilla oficial incluida en Stainher App…</p></div><div id="rt-history-list">Cargando registros…</div>';
 h+='<div class="rt-steps">Etapa '+(stage+1)+' de 6 · '+esc(S[stage])+'</div><div class="rt-box">';
-if(stage===0)h+='<div class="rt-grid">'+field("Centro de trabajo","centro")+field("Gerencia","gerencia")+field("Superintendencia / Empresa contratista","empresa")+field("Área / Frente de trabajo","area")+dateField()+field("Turno","turno")+(window.StainherControlSupervisor?'<label>Supervisor a cargo<select id="v416RitSupervisor" data-field="supervisor"></select></label>':field("Supervisor a cargo","supervisor"))+field("Nº asistentes","asistentes","number",'min="0" max="999"')+'</div>'+participantMarkup();
+if(stage===0)h+='<div class="rt-grid">'+field("Centro de trabajo","centro")+field("Gerencia","gerencia")+field("Superintendencia / Empresa contratista","empresa")+field("Área / Frente de trabajo","area")+dateField()+field("Turno","turno")+supervisorMarkup()+field("Nº asistentes","asistentes","number",'min="0" max="999"')+'</div>'+participantMarkup();
 if(stage===1)h+='<p>Marque solamente los riesgos presentes y verificados por el supervisor.</p><div class="rt-risks">'+RF.map(r=>'<label><input type="checkbox" data-risk="'+r[0]+'" '+(record.riesgos.includes(r[0])?"checked":"")+'>'+r[0]+' · '+esc(r[1])+'</label>').join("")+'</div>';
 if(stage===2)h+=record.actividades.map((a,i)=>'<div class="rt-box"><div class="rt-bar"><b>Actividad '+(i+1)+'</b><button data-remove="'+i+'">Quitar</button></div><label>Descripción<textarea data-activity="'+i+'" data-prop="nombre">'+esc(a.nombre)+'</textarea></label><div class="rt-grid3">'+ITEMS.map(item=>'<label>'+item+'<select data-prep="'+i+'" data-item="'+item+'">'+opt([["","Sin evaluar"],["si","Sí"],["no","No"]],a.preparacion[item]||"")+'</select></label>').join("")+'</div></div>').join("")+'<button data-act="add" '+(record.actividades.length>=6?"disabled":"")+'>Añadir actividad (máx. 6)</button>';
 if(stage===3&&!record.riesgos.length)h+='<p class="rt-error">Seleccione primero los riesgos de fatalidad en la etapa 2.</p>';
@@ -102,7 +110,7 @@ return h;
 function message(msg,fail=false){const e=document.getElementById("rt-message");if(e){e.textContent=msg;e.className=fail?"rt-error":"rt-info";}}
 function validateStep(step){
  if(step===0){
-  if(!record.fecha||!record.centro?.trim()||!record.gerencia?.trim()||!record.empresa?.trim()||!record.area?.trim()||!record.supervisor?.trim()||!record.turno?.trim())return "Complete los datos generales obligatorios antes de continuar.";
+  if(!record.fecha||!record.centro?.trim()||!record.gerencia?.trim()||!record.empresa?.trim()||!record.area?.trim()||!supervisorNames().includes(record.supervisor)||!record.turno?.trim())return "Complete los datos generales obligatorios antes de continuar.";
   if(record.participantes.length&&record.asistentes!==record.participantes.length)return "Verifique la cantidad de asistentes seleccionados.";
   if(Number(record.asistentes)<1)return "Indique al menos un asistente antes de continuar.";
  }
@@ -199,7 +207,7 @@ function render(){const root=host();if(!root)return;style();let el=document.getE
  if(slot){slot.querySelector(".r390-loading")?.remove();slot.appendChild(el);el.dataset.r390Modal="1";}
  else ritStaging(root).appendChild(el);
  }el.innerHTML=markup();
- void window.StainherControlSupervisor?.fill(el.querySelector("#v416RitSupervisor"),{byName:true,initial:record.supervisor});
+
  const status=el.querySelector("#rt-template-state");
  if(status){
   window.StainherRITPDF?.hasTemplate().then(ready=>{

@@ -102,7 +102,7 @@
   window.__STAINHER_RIT_R331_LOADER__=true;
   const tag=document.createElement('script');
   const src=document.currentScript?.src||location.href;
-  tag.src=new URL('stainher-v1524-rit-r331.js',src).href+'?build=r391-20261106-rit-hidden&release=r416&rf=20261204-selector';
+  tag.src=new URL('stainher-v1524-rit-r331.js',src).href+'?build=r391-20261106-rit-hidden&release=r416&rf=20261204-selector-supervisores';
   tag.async=false;tag.dataset.stainherModule='stainher-v1524-rit-r331.js';
   tag.onerror=()=>console.error('[Stainher RIT] Falló la carga del asistente R331');
   document.head.appendChild(tag);
