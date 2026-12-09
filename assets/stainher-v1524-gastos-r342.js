@@ -546,6 +546,12 @@ async function report(button){
   const categoryRows=Object.entries(current.reduce((a,r)=>{a[r.categoria]=(a[r.categoria]||0)+Number(r.monto);return a},{})).sort((a,b)=>b[1]-a[1]);
   table(['Categoría','Cantidad','Total CLP'],[380,140,usable-520],categoryRows,
    ([name,value])=>[name,String(current.filter(r=>r.categoria===name).length),money(value)]);
+  const grouped=await periodTransfers(current);
+  section('Transferencias y devoluciones al personal');
+  table(['Fecha transferencia','Trabajador','Transferido por','Boletas y facturas del mes','Devuelto del mes CLP'],
+   [96,140,140,246,usable-622],grouped,t=>[
+    CL(t.fecha),t.realizado_por_nombre,t.pagado_por,t.documents.join(', '),money(t.periodTotal)
+   ]);
   const annexes=await loadBillingAnnexes(doc,current);
   if(annexes.length){
    for(const {expense,status,image,pages:sourcePages} of annexes){
