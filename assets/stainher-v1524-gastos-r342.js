@@ -537,26 +537,17 @@ async function report(button){
    put(money(value),x+10,y-43,14,bold,ink,cardW-18);
   });
   y-=80;
-  section('Distribución por categoría');
-  const categoryRows=Object.entries(current.reduce((a,r)=>{a[r.categoria]=(a[r.categoria]||0)+Number(r.monto);return a},{})).sort((a,b)=>b[1]-a[1]);
-  table(['Categoría','Cantidad','Total CLP'],[380,140,usable-520],categoryRows,
-   ([name,value])=>[name,String(current.filter(r=>r.categoria===name).length),money(value)]);
   section('Detalle de gastos');
   const colW=[69,113,192,110,113,91,usable-688];
   table(['Fecha','Categoria','Detalle','Realizado por','Documento','Monto','Codelco'],colW,current,
    r=>[CL(r.fecha),r.categoria,r.detalle,r.realizado_por_nombre,
     (r.tipo_documento||'')+' '+(r.numero_documento||''),money(r.monto),r.ofertable_codelco?'Sí':'No']);
-  const grouped=await periodTransfers(current);
-  section('Transferencias y devoluciones al personal');
-  table(['Fecha transferencia','Trabajador','Transferido por','Boletas y facturas del mes','Devuelto del mes CLP'],
-   [96,140,140,246,usable-622],grouped,t=>[
-    CL(t.fecha),t.realizado_por_nombre,t.pagado_por,t.documents.join(', '),money(t.periodTotal)
-   ]);
+  section('Distribución por categoría');
+  const categoryRows=Object.entries(current.reduce((a,r)=>{a[r.categoria]=(a[r.categoria]||0)+Number(r.monto);return a},{})).sort((a,b)=>b[1]-a[1]);
+  table(['Categoría','Cantidad','Total CLP'],[380,140,usable-520],categoryRows,
+   ([name,value])=>[name,String(current.filter(r=>r.categoria===name).length),money(value)]);
   const annexes=await loadBillingAnnexes(doc,current);
   if(annexes.length){
-   section('Boletas y facturas del mes');
-   table(['Fecha','Documento','Detalle de gasto','Respaldo'],[78,156,usable-390,156],annexes,
-    ({expense,status})=>[CL(expense.fecha),expense.tipo_documento+' '+(expense.numero_documento||''),expense.detalle,status]);
    for(const {expense,status,image,pages:sourcePages} of annexes){
     if(status!=='Incluido')continue;
     if(sourcePages){
@@ -584,7 +575,7 @@ async function report(button){
   document.body.appendChild(anchor);anchor.click();anchor.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
   const missing=annexes.filter(entry=>entry.status!=='Incluido').length;
-  window.toast?.(missing?'Informe descargado con '+missing+' respaldo(s) sin incorporar. Revisa el índice de anexos.':'Informe PDF institucional generado.',missing?'warn':'success');
+  window.toast?.(missing?'Informe descargado con '+missing+' respaldo(s) sin incorporar.':'Informe PDF institucional generado.',missing?'warn':'success');
  }catch(e){window.toast?.('No fue posible generar el informe PDF: '+e.message,'error')}
  finally{button.disabled=false}
 }
