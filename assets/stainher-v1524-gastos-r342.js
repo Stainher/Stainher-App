@@ -15,7 +15,7 @@ let period=month(),rows=[],people=[],transfers=[],unpaidRows=[],transferPerson='
 function style(){
 if(document.getElementById('r342-css'))return;
 const x=document.createElement('style');x.id='r342-css';x.textContent=`
-#contractContent .r342-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+#contractContent .r342-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin:12px 0}
 #contractContent .r342-kpi{border:1px solid rgba(255,255,255,.16)!important;border-radius:12px;padding:15px 16px;min-height:86px;box-sizing:border-box;background:linear-gradient(135deg,#103b63 0%,#17598e 55%,#2276ab 100%)!important;box-shadow:0 5px 14px rgba(15,41,68,.12);color:#ffffff!important}
 #contractContent .r342-kpi small,#contractContent .r342-kpi small *{display:block;color:#eaf4ff!important;opacity:1!important;font-size:12px!important;font-weight:600!important;line-height:1.35!important;margin-bottom:7px}
 #contractContent .r342-kpi strong,#contractContent .r342-kpi strong *{display:block;color:#ffffff!important;opacity:1!important;font-size:clamp(20px,2.2vw,29px)!important;line-height:1.15!important;font-weight:800!important;font-variant-numeric:tabular-nums!important;text-shadow:0 1px 2px rgba(0,0,0,.16)}
@@ -174,8 +174,17 @@ async function loadPreviousBalance(selected){
   if(!data||data.length<pageSize)return balance;
  }
 }
+function personTotals(expenses){
+ let pendingIsmael=0, expensesCristian=0;
+ for(const expense of expenses){
+  const name=String(expense.realizado_por_nombre||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().split(/\s+/);
+  if(name[0]==='ismael' && name.includes('galvez'))pendingIsmael+=pendingAmount(expense);
+  if(name[0]==='cristian' && name.includes('lagos'))expensesCristian+=Number(expense.monto);
+ }
+ return {pendingIsmael,expensesCristian};
+}
 function totals(){
-const all=rows.filter(r=>!r.anulado);return {total:all.reduce((s,r)=>s+Number(r.monto),0),personal:all.reduce((s,r)=>s+pendingAmount(r),0),devuelto:all.reduce((s,r)=>s+Math.min(Number(r.monto),Number(r.reembolso_personal_monto||0)),0)}
+const all=rows.filter(r=>!r.anulado);return {...personTotals(all),total:all.reduce((s,r)=>s+Number(r.monto),0),personal:all.reduce((s,r)=>s+pendingAmount(r),0),devuelto:all.reduce((s,r)=>s+Math.min(Number(r.monto),Number(r.reembolso_personal_monto||0)),0)}
 }
 function transferStatus(row){
  if(Number(row.reembolso_personal_monto)>=Number(row.monto)){
@@ -187,7 +196,7 @@ function transferStatus(row){
 }
 function header(){
 const t=totals();return `<div class="r342-toolbar"><div class="r349-toolbar-intro"><h3>Gastos Operacionales</h3><div class="r342-note">Contrato 4600029879 · Los reembolsos no duplican el gasto.</div></div><label class="r349-period-label">Mes ${r345MonthSelector()}</label>${isManager()?'<button type="button" class="btn primary" data-r342="new">+ Registrar gasto</button>':''}<button type="button" class="btn" data-r342="pdf">Generar informe PDF</button></div>
-<div class="r342-grid"><div class="r342-kpi"><small>Total del mes</small><strong>${money(t.total)}</strong></div><div class="r342-kpi"><small class="r342-kpi-state ${t.personal>0?'r342-kpi-pending':'r342-kpi-clear'}">${t.personal>0?'Pendiente al personal':'Sin pendientes'}</small><strong>${money(t.personal)}</strong></div><div class="r342-kpi"><small class="r342-kpi-state r342-kpi-returned">Devuelto al personal</small><strong>${money(t.devuelto)}</strong></div></div>
+<div class="r342-grid"><div class="r342-kpi"><small>Total del mes</small><strong>${money(t.total)}</strong></div><div class="r342-kpi"><small>Pendiente de transferir a Ismael Gálvez</small><strong>${money(t.pendingIsmael)}</strong></div><div class="r342-kpi"><small>Gastos de Cristian Lagos</small><strong>${money(t.expensesCristian)}</strong></div><div class="r342-kpi"><small class="r342-kpi-state ${t.personal>0?'r342-kpi-pending':'r342-kpi-clear'}">${t.personal>0?'Pendiente al personal':'Sin pendientes'}</small><strong>${money(t.personal)}</strong></div><div class="r342-kpi"><small class="r342-kpi-state r342-kpi-returned">Devuelto al personal</small><strong>${money(t.devuelto)}</strong></div></div>
 <p class="r342-previous-balance">Saldo pendiente de ${esc(previousPeriod(period).label)} <strong>${previousBalance===null?'No disponible':money(previousBalance)}</strong></p>
 <div class="r342-actions"><button class="btn ${subtab==='historial'?'primary':''}" data-r342="history">Historial</button><button class="btn ${subtab==='reembolsos'?'primary':''}" data-r342="reimb">Reembolsos</button></div>`}
 function history(){
