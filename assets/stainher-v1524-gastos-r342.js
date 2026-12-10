@@ -71,6 +71,8 @@ const x=document.createElement('style');x.id='r342-css';x.textContent=`
 #contractContent .r342-table-wrap{width:100%;overflow-x:auto}
 #contractContent .r342-table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
 #contractContent .r342-table th,#contractContent .r342-table td{padding:9px;border-bottom:1px solid var(--line,#ccc);text-align:left}
+#contractContent .r342-buyer{display:inline-block;padding:3px 8px;border-radius:6px;background:hsl(var(--buyer-hue) 72% 89%);color:hsl(var(--buyer-hue) 65% 22%)!important;-webkit-text-fill-color:currentColor!important;font-weight:700;overflow-wrap:anywhere}
+
 #contractContent .r420-transferred{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:36px;padding:6px 11px;margin:0;border:1px solid #11633d;border-radius:8px;background:#146640!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-family:inherit;font-size:12px;font-weight:750;line-height:1.2;white-space:nowrap}
 #contractContent span.r420-transferred{cursor:default}
 #contractContent button.r420-transferred{appearance:none;cursor:pointer}
@@ -199,9 +201,19 @@ const t=totals();return `<div class="r342-toolbar"><div class="r349-toolbar-intr
 <div class="r342-grid"><div class="r342-kpi"><small>Total del mes</small><strong>${money(t.total)}</strong></div><div class="r342-kpi"><small class="r342-kpi-state ${t.pendingIsmael>0?'r342-kpi-pending':'r342-kpi-returned'}" title="${t.pendingIsmael>0?'Transferencia pendiente':'Sin saldo pendiente'}">Pendiente de transferir a Ismael Gálvez</small><strong>${money(t.pendingIsmael)}</strong></div><div class="r342-kpi"><small>Gastos de Cristian Lagos</small><strong>${money(t.expensesCristian)}</strong></div><div class="r342-kpi"><small class="r342-kpi-state r342-kpi-returned">Devuelto al personal</small><strong>${money(t.devuelto)}</strong></div></div>
 <p class="r342-previous-balance">Saldo pendiente de ${esc(previousPeriod(period).label)} <strong>${previousBalance===null?'No disponible':money(previousBalance)}</strong></p>
 <div class="r342-actions"><button class="btn ${subtab==='historial'?'primary':''}" data-r342="history">Historial</button><button class="btn ${subtab==='reembolsos'?'primary':''}" data-r342="reimb">Reembolsos</button></div>`}
+function buyerBadge(row){
+ const name=String(row.realizado_por_nombre||'').trim();
+ if(!name)return '—';
+ const key=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es-CL').replace(/\s+/g,' ');
+ const parts=key.split(' ');
+ let hue=Array.from(key).reduce((hash,letter)=>(hash*31+letter.codePointAt(0))%360,0);
+ if(parts[0]==='ismael'&&parts.includes('galvez'))hue=211;
+ if(parts[0]==='cristian'&&parts.includes('lagos'))hue=28;
+ return `<span class="r342-buyer" style="--buyer-hue:${hue}">${esc(name)}</span>`;
+}
 function history(){
 const filtered=rows.filter(r=>!r.anulado);
-return `<div class="r342-table-wrap"><table class="r342-table"><thead><tr><th>Fecha</th><th>Tipo / detalle</th><th>Realizado por</th><th>Documento</th><th>Monto</th><th>Codelco</th><th>Devolución al personal</th><th>Comprobante</th><th>Acciones</th></tr></thead><tbody>${filtered.map(r=>`<tr style="${r.anulado?'opacity:.5':''}"><td data-r342-label="Fecha">${esc(r.fecha)}</td><td data-r342-label="Tipo / detalle">${esc(r.categoria)}<br><small>${esc(r.detalle)}</small></td><td data-r342-label="Realizado por">${esc(r.realizado_por_nombre)}</td><td data-r342-label="Documento">${esc(r.tipo_documento)} ${esc(r.numero_documento)}</td><td data-r342-label="Monto">${money(r.monto)}</td><td data-r342-label="Codelco">${r.ofertable_codelco?'Sí':'No'}</td><td data-r342-label="Devolución al personal">${transferStatus(r)}</td><td data-r342-label="Comprobante">${r.comprobante_path?'<button class="btn" data-r342="file" data-id="'+esc(r.id)+'">Ver</button>':'—'}</td><td data-r342-label="Acciones">${isManager()&&!r.anulado?'<button class="btn" data-r342="edit" data-id="'+esc(r.id)+'">Editar</button> <button class="btn" data-r342="void" data-id="'+esc(r.id)+'">Anular</button>':r.anulado?'Anulado':'—'}</td></tr>`).join('')||'<tr><td colspan="9">Sin gastos para el período seleccionado.</td></tr>'}</tbody></table></div>`}
+return `<div class="r342-table-wrap"><table class="r342-table"><thead><tr><th>Fecha</th><th>Tipo / detalle</th><th>Realizado por</th><th>Documento</th><th>Monto</th><th>Codelco</th><th>Devolución al personal</th><th>Comprobante</th><th>Acciones</th></tr></thead><tbody>${filtered.map(r=>`<tr style="${r.anulado?'opacity:.5':''}"><td data-r342-label="Fecha">${esc(r.fecha)}</td><td data-r342-label="Tipo / detalle">${esc(r.categoria)}<br><small>${esc(r.detalle)}</small></td><td data-r342-label="Realizado por">${buyerBadge(r)}</td><td data-r342-label="Documento">${esc(r.tipo_documento)} ${esc(r.numero_documento)}</td><td data-r342-label="Monto">${money(r.monto)}</td><td data-r342-label="Codelco">${r.ofertable_codelco?'Sí':'No'}</td><td data-r342-label="Devolución al personal">${transferStatus(r)}</td><td data-r342-label="Comprobante">${r.comprobante_path?'<button class="btn" data-r342="file" data-id="'+esc(r.id)+'">Ver</button>':'—'}</td><td data-r342-label="Acciones">${isManager()&&!r.anulado?'<button class="btn" data-r342="edit" data-id="'+esc(r.id)+'">Editar</button> <button class="btn" data-r342="void" data-id="'+esc(r.id)+'">Anular</button>':r.anulado?'Anulado':'—'}</td></tr>`).join('')||'<tr><td colspan="9">Sin gastos para el período seleccionado.</td></tr>'}</tbody></table></div>`}
 function personOptions(v){return '<option value="">Seleccionar</option>'+people.map(p=>`<option value="${esc(p.id)}" ${p.id===v?'selected':''}>${esc(p.nombre)}</option>`).join('')}
 function opt(a,v){return a.map(s=>`<option ${s===v?'selected':''} value="${esc(s)}">${esc(s)}</option>`).join('')}
 
