@@ -73,6 +73,9 @@ const x=document.createElement('style');x.id='r342-css';x.textContent=`
 #contractContent .r342-table th,#contractContent .r342-table td{padding:9px;border-bottom:1px solid var(--line,#ccc);text-align:left}
 #contractContent .r342-buyer{display:inline-block;padding:3px 8px;border-radius:6px;background:hsl(var(--buyer-hue) 72% 89%);color:hsl(var(--buyer-hue) 65% 22%)!important;-webkit-text-fill-color:currentColor!important;font-weight:700;overflow-wrap:anywhere}
 
+#contractContent .r342-refund-status{display:inline-block;padding:5px 9px;border-radius:8px;font-weight:700;-webkit-text-fill-color:currentColor!important}
+#contractContent .r342-refund-pending{background:#fff1cf;color:#714200!important}
+#contractContent .r342-refund-na{background:#e5eaf0;color:#344658!important}
 #contractContent .r420-transferred{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:36px;padding:6px 11px;margin:0;border:1px solid #11633d;border-radius:8px;background:#146640!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-family:inherit;font-size:12px;font-weight:750;line-height:1.2;white-space:nowrap}
 #contractContent span.r420-transferred{cursor:default}
 #contractContent button.r420-transferred{appearance:none;cursor:pointer}
@@ -189,26 +192,34 @@ function totals(){
 const all=rows.filter(r=>!r.anulado);return {...personTotals(all),total:all.reduce((s,r)=>s+Number(r.monto),0),personal:all.reduce((s,r)=>s+pendingAmount(r),0),devuelto:all.reduce((s,r)=>s+Math.min(Number(r.monto),Number(r.reembolso_personal_monto||0)),0)}
 }
 function transferStatus(row){
+ if(isCristianLagos(normalizeBuyerName(row.realizado_por_nombre)))return '<span class="r342-refund-status r342-refund-na">No aplica</span>';
  if(Number(row.reembolso_personal_monto)>=Number(row.monto)){
   if(row.transferencia_id)return '<button type="button" class="r420-transferred" data-r342="open-transfer" data-id="'+esc(row.transferencia_id)+'" aria-label="Transferido, ver transferencia">Transferido</button>';
   if(isManager())return '<button type="button" class="r420-transferred" data-r342="reopen-legacy" data-id="'+esc(row.id)+'" aria-label="Transferido, regularizar reembolso histórico">Transferido</button>';
   return '<span class="r420-transferred">Transferido</span>';
  }
- return Number(row.reembolso_personal_monto)>0?'Parcial<br>'+money(row.reembolso_personal_monto):'Pendiente';
+ return Number(row.reembolso_personal_monto)>0?'Parcial<br>'+money(row.reembolso_personal_monto):'<span class="r342-refund-status r342-refund-pending">Pendiente</span>';
 }
 function header(){
 const t=totals();return `<div class="r342-toolbar"><div class="r349-toolbar-intro"><h3>Gastos Operacionales</h3><div class="r342-note">Contrato 4600029879 · Los reembolsos no duplican el gasto.</div></div><label class="r349-period-label">Mes ${r345MonthSelector()}</label>${isManager()?'<button type="button" class="btn primary" data-r342="new">+ Registrar gasto</button>':''}<button type="button" class="btn" data-r342="pdf">Generar informe PDF</button></div>
 <div class="r342-grid"><div class="r342-kpi"><small>Total del mes</small><strong>${money(t.total)}</strong></div><div class="r342-kpi"><small class="r342-kpi-state ${t.pendingIsmael>0?'r342-kpi-pending':'r342-kpi-returned'}" title="${t.pendingIsmael>0?'Transferencia pendiente':'Sin saldo pendiente'}">Pendiente de transferir a Ismael Gálvez</small><strong>${money(t.pendingIsmael)}</strong></div><div class="r342-kpi"><small>Gastos de Cristian Lagos</small><strong>${money(t.expensesCristian)}</strong></div><div class="r342-kpi"><small class="r342-kpi-state r342-kpi-returned">Devuelto al personal</small><strong>${money(t.devuelto)}</strong></div></div>
 <p class="r342-previous-balance">Saldo pendiente de ${esc(previousPeriod(period).label)} <strong>${previousBalance===null?'No disponible':money(previousBalance)}</strong></p>
 <div class="r342-actions"><button class="btn ${subtab==='historial'?'primary':''}" data-r342="history">Historial</button><button class="btn ${subtab==='reembolsos'?'primary':''}" data-r342="reimb">Reembolsos</button></div>`}
+function normalizeBuyerName(name){
+ return String(name||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es-CL').replace(/\s+/g,' ');
+}
+function isCristianLagos(normalizedName){
+ const parts=normalizedName.split(' ');
+ return parts[0]==='cristian'&&parts.includes('lagos');
+}
 function buyerBadge(row){
  const name=String(row.realizado_por_nombre||'').trim();
  if(!name)return '—';
- const key=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es-CL').replace(/\s+/g,' ');
+ const key=normalizeBuyerName(name);
  const parts=key.split(' ');
  let hue=Array.from(key).reduce((hash,letter)=>(hash*31+letter.codePointAt(0))%360,0);
  if(parts[0]==='ismael'&&parts.includes('galvez'))hue=211;
- if(parts[0]==='cristian'&&parts.includes('lagos'))hue=28;
+ if(isCristianLagos(key))hue=28;
  return `<span class="r342-buyer" style="--buyer-hue:${hue}">${esc(name)}</span>`;
 }
 function history(){
