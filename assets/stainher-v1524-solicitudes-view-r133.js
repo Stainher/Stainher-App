@@ -5,7 +5,7 @@
  */
 (()=>{
   'use strict';
-  const BUILD='20261026-r280-request-responsive';
+  const BUILD='20261210-otras-solicitudes-detalle';
   if(window.__STAINHER_SOLICITUDES_VIEW_R133__===BUILD)return;
   window.__STAINHER_SOLICITUDES_VIEW_R133__=BUILD;
 
@@ -30,9 +30,12 @@
 
   function mountStyle(){
     document.getElementById('stainher-solicitudes-view-r133-style')?.remove();
-    if(document.getElementById(STYLE_ID))return;
+    const existing=document.getElementById(STYLE_ID);
+    if(existing?.dataset.build===BUILD)return;
+    existing?.remove();
     const style=document.createElement('style');
     style.id=STYLE_ID;
+    style.dataset.build=BUILD;
     style.textContent=`
       #${PAGE_ID} .${TOOLBAR}{
         display:flex!important;
@@ -173,6 +176,12 @@
         min-width:0!important;max-width:100%!important;flex:0 1 auto!important;
         white-space:normal!important;overflow-wrap:anywhere!important;
       }
+      #${PAGE_ID}[data-stainher-solicitudes-view="compact"] .v152-request-card[data-r180-request-category="otras"] > [data-r133-field="detail"]{
+        display:block!important;grid-column:1/-1!important;order:1;
+      }
+      #${PAGE_ID}[data-stainher-solicitudes-view="compact"] .v152-request-card[data-r180-request-category="otras"] > .v154-request-actions{
+        order:2;
+      }
       @container (max-width:1050px){
         #${PAGE_ID}[data-stainher-solicitudes-view="compact"] .v152-request-card{
           grid-template-columns:repeat(3,minmax(0,1fr))!important;
@@ -242,7 +251,7 @@
     toolbar.innerHTML=`
       <div class="stainher-solicitudes-view-label-r133">
         <span>Visualización</span>
-        <small>Reducido para revisión rápida · Maximizado para ver todo el detalle.</small>
+        <small>Reducido para revisión rápida · Maximizado para ampliar las fichas.</small>
       </div>
       <div class="stainher-solicitudes-view-switch-r133" role="group" aria-label="Visualización del historial de solicitudes">
         <button type="button" class="stainher-solicitudes-view-btn-r133" data-r133-solicitudes-view="compact" aria-pressed="true">☷ Reducido</button>
