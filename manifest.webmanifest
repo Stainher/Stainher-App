@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "Stainher App · Andina",
+  "short_name": "Stainher App",
+  "lang": "es-CL",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "./assets/stainher-andina-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./assets/stainher-andina-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
