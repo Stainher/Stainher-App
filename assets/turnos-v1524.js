@@ -285,6 +285,8 @@
     const y = Number(window.state?.turnYearV1512 || new Date().getFullYear());
     const m = Number(window.state?.turnMonthV1512 || new Date().getMonth()+1);
     const range = typeof window.v1512TurnMonthRange === 'function' ? window.v1512TurnMonthRange(y,m) : {start:`${y}-${String(m).padStart(2,'0')}-01`,end:`${y}-${String(m).padStart(2,'0')}-31`};
+    const view=window.state?.v1520TurnData;
+    const historical=view?.selection&&view.range.start===range.start?view:null;
     const [eq,pq,sq,rq] = await Promise.all([
       window.sb.from('turnos_novedades_v15').select('*').lte('fecha_inicio',range.end).gte('fecha_fin',range.start).order('fecha_inicio',{ascending:true}),
       window.sb.from('perfiles').select('id,nombre,rol'),
@@ -298,7 +300,7 @@
     const activeVacationRequests = new Set((rq.data || [])
       .filter(request => request.tipo === 'vacaciones' && request.estado === 'aprobada')
       .map(request => String(request.id)));
-    const reportEvents = (eq.data || []).filter(event => {
+    const reportEvents = (historical?.events || eq.data || []).filter(event => {
       if (event.tipo !== 'vacaciones' || !event.solicitud_id) return true;
       return activeVacationRequests.has(String(event.solicitud_id));
     });
@@ -330,7 +332,7 @@
       else g.otros += 1;
       g.eventos.push(ev);
     });
-    (sq.data||[]).forEach(shift=>ensure(shift.user_id).turnos.set(String(shift.fecha),String(shift.turno_base||'')));
+    (historical?.shifts||sq.data||[]).forEach(shift=>ensure(shift.user_id).turnos.set(String(shift.fecha),String(shift.turno_base||'')));
 
     const rows = [...groups.values()].map(g=>({
       uid:g.uid,nombre:g.nombre,encDentro:g.encDentro.size,encFuera:g.encFuera,suspendido:g.suspendido.size,diasAdicionales:g.diasAdicionales.size,he:g.he,hf:g.hf,vacaciones:g.vacaciones.size,licencias:g.licencias.size,faltas:g.faltas.size,otros:g.otros,
