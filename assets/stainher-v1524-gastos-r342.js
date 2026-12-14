@@ -73,10 +73,10 @@ const x=document.createElement('style');x.id='r342-css';x.textContent=`
 #contractContent .r342-table th,#contractContent .r342-table td{padding:9px;border-bottom:1px solid var(--line,#ccc);text-align:left}
 #contractContent .r342-buyer{display:inline-block;padding:3px 8px;border-radius:6px;background:hsl(var(--buyer-hue) 72% 89%);color:hsl(var(--buyer-hue) 65% 22%)!important;-webkit-text-fill-color:currentColor!important;font-weight:700;overflow-wrap:anywhere}
 
-#contractContent .r342-refund-status{display:inline-block;padding:5px 9px;border-radius:8px;font-weight:700;-webkit-text-fill-color:currentColor!important}
+#contractContent .r342-table td > .r342-refund-status{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:104px;max-width:100%;height:44px;min-height:44px;padding:4px 6px;margin:0;border:1px solid transparent;border-radius:8px;font-family:inherit;font-size:12px;font-weight:700;line-height:1.2;text-align:center;white-space:nowrap;-webkit-text-fill-color:currentColor!important}
 #contractContent .r342-refund-pending{background:#fff1cf;color:#714200!important}
-#contractContent .r342-refund-na{background:#e5eaf0;color:#344658!important}
-#contractContent .r420-transferred{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:36px;padding:6px 11px;margin:0;border:1px solid #11633d;border-radius:8px;background:#146640!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-family:inherit;font-size:12px;font-weight:750;line-height:1.2;white-space:nowrap}
+#contractContent .r342-refund-na{background:#b42318;color:#fff!important}
+#contractContent .r420-transferred{border-color:#11633d;background:#146640!important;color:#fff!important}
 #contractContent span.r420-transferred{cursor:default}
 #contractContent button.r420-transferred{appearance:none;cursor:pointer}
 #contractContent button.r420-transferred:focus-visible{outline:2px solid #208d59;outline-offset:2px}
@@ -194,11 +194,11 @@ const all=rows.filter(r=>!r.anulado);return {...personTotals(all),total:all.redu
 function transferStatus(row){
  if(isCristianLagos(normalizeBuyerName(row.realizado_por_nombre)))return '<span class="r342-refund-status r342-refund-na">No aplica</span>';
  if(Number(row.reembolso_personal_monto)>=Number(row.monto)){
-  if(row.transferencia_id)return '<button type="button" class="r420-transferred" data-r342="open-transfer" data-id="'+esc(row.transferencia_id)+'" aria-label="Transferido, ver transferencia">Transferido</button>';
-  if(isManager())return '<button type="button" class="r420-transferred" data-r342="reopen-legacy" data-id="'+esc(row.id)+'" aria-label="Transferido, regularizar reembolso histórico">Transferido</button>';
-  return '<span class="r420-transferred">Transferido</span>';
+  if(row.transferencia_id)return '<button type="button" class="r342-refund-status r420-transferred" data-r342="open-transfer" data-id="'+esc(row.transferencia_id)+'" aria-label="Transferido, ver transferencia">Transferido</button>';
+  if(isManager())return '<button type="button" class="r342-refund-status r420-transferred" data-r342="reopen-legacy" data-id="'+esc(row.id)+'" aria-label="Transferido, regularizar reembolso histórico">Transferido</button>';
+  return '<span class="r342-refund-status r420-transferred">Transferido</span>';
  }
- return Number(row.reembolso_personal_monto)>0?'Parcial<br>'+money(row.reembolso_personal_monto):'<span class="r342-refund-status r342-refund-pending">Pendiente</span>';
+ return Number(row.reembolso_personal_monto)>0?'<span class="r342-refund-status r342-refund-pending"><span>Parcial<br>'+money(row.reembolso_personal_monto)+'</span></span>':'<span class="r342-refund-status r342-refund-pending">Pendiente</span>';
 }
 function header(){
 const t=totals();return `<div class="r342-toolbar"><div class="r349-toolbar-intro"><h3>Gastos Operacionales</h3><div class="r342-note">Contrato 4600029879 · Los reembolsos no duplican el gasto.</div></div><label class="r349-period-label">Mes ${r345MonthSelector()}</label>${isManager()?'<button type="button" class="btn primary" data-r342="new">+ Registrar gasto</button>':''}<button type="button" class="btn" data-r342="pdf">Generar informe PDF</button></div>
