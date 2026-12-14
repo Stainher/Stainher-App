@@ -70,6 +70,11 @@ const x=document.createElement('style');x.id='r342-css';x.textContent=`
 @media(max-width:850px){#contractContent .r348-fields{grid-template-columns:1fr}}
 #contractContent .r342-table-wrap{width:100%;overflow-x:auto}
 #contractContent .r342-table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+#contractContent .r342-table td[data-r342-label="Tipo / detalle"],
+#contractContent .r342-table td[data-r342-label="Tipo / detalle"] small{white-space:normal!important;overflow-wrap:anywhere;word-break:normal}
+@media(min-width:851px){
+ #contractContent .r342-table td[data-r342-label="Tipo / detalle"]{width:30%;min-width:12rem;max-width:26rem}
+}
 #contractContent .r342-table th,#contractContent .r342-table td{padding:9px;border-bottom:1px solid var(--line,#ccc);text-align:left}
 #contractContent .r342-buyer{display:inline-block;padding:3px 8px;border-radius:6px;background:hsl(var(--buyer-hue) 72% 89%);color:hsl(var(--buyer-hue) 65% 22%)!important;-webkit-text-fill-color:currentColor!important;font-weight:700;overflow-wrap:anywhere}
 
