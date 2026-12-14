@@ -276,7 +276,7 @@ return `<span class="r345-period"><select class="field" id="r345-period-month" a
 function form(r={}){
 const d=r.fecha||new Date().toLocaleDateString('en-CA');return `<h3>${r.id?'Editar':'Registrar'} gasto</h3><form id="r342-form" class="r342-form">
 <label>Fecha del gasto${r345DateField("fecha",d)}</label>
-<label>Tipo de gasto<select class="field" name="categoria">${opt(['Insumos y materiales','Herramientas','Movilización','Alimentación','Caja chica','Compras operacionales','Gastos administrativos','Otros'],r.categoria||'Insumos y materiales')}</select></label>
+<label>Tipo de gasto<select class="field" name="categoria">${opt(['Insumos y materiales','Herramientas','Movilización','Combustible','Ropa personal','Alimentación','Caja chica','Compras operacionales','Gastos administrativos','Otros'],r.categoria||'Insumos y materiales')}</select></label>
 <label>Monto CLP<input class="field" type="number" min="1" step="1" name="monto" required value="${esc(r.monto||'')}"></label>
 <label class="wide">Detalle<textarea class="field" name="detalle" maxlength="1000" required>${esc(r.detalle||'')}</textarea></label>
 <label>Tipo documento<select class="field" name="tipo_documento">${opt(['boleta','factura','otro','sin_documento'],r.tipo_documento||'boleta')}</select></label>
