@@ -97,6 +97,10 @@
       #page-contrato .r80-lines-panel{border:1px solid var(--line);border-radius:11px;overflow:hidden;background:var(--panel,#0d141c)}
       #page-contrato .r80-lines-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;background:var(--panel2)}
       #page-contrato .r80-lines-head h4{margin:0;font-size:13px}
+      #page-contrato #contractContent .r80-lines-head button.btn:is([data-add-mat],[data-add-freight]){background:linear-gradient(135deg,#ffb14a,#ff8a24)!important;border:1px solid #bf5800!important;color:#192b3c!important;font-weight:700;text-shadow:none!important;white-space:nowrap}
+      #page-contrato #contractContent .r80-lines-head button.btn:is([data-add-mat],[data-add-freight]):hover{background:#ffba61!important}
+      #page-contrato #contractContent .r80-lines-head button.btn:is([data-add-mat],[data-add-freight]):active{background:#f47c16!important}
+      #page-contrato #contractContent .r80-lines-head button.btn:is([data-add-mat],[data-add-freight]):focus-visible{outline:3px solid var(--text,#19354d)!important;outline-offset:3px}
       #page-contrato .r80-line{display:grid;gap:7px;align-items:center;padding:8px 10px;border-top:1px solid var(--line)}
       #page-contrato .r80-line:first-child{border-top:0}
       #page-contrato .r80-mat{grid-template-columns:minmax(220px,1.8fr) 86px 110px 140px 130px 42px}
