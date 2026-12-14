@@ -28,14 +28,15 @@
   const qtyLabel=ev=>{const n=Number(ev.cantidad||0);return n?`${n} ${ev.unidad||''}`.trim():'—';};
   const hoursLabel=ev=>{const a=String(ev.hora_inicio||'').slice(0,5),b=String(ev.hora_fin||'').slice(0,5);return a||b?`${a||'—'} a ${b||'—'}`:'—';};
   const selectedRows=r=>{const uid=String(window.state?.v1524TurnReportUser||'');return uid?(r.rows||[]).filter(row=>String(row.uid)===uid):(r.rows||[]);};
-  const eventCodesOn=(row,date)=>[...new Set((row.eventos||[]).filter(ev=>String(ev.fecha_inicio||'')<=date&&String(ev.fecha_fin||ev.fecha_inicio||'')>=date).map(ev=>codeFor(ev.tipo)))];
+  const departureOn=(row,date)=>row.fechaDesvinculacion&&date>=row.fechaDesvinculacion?(row.motivoDesvinculacion||'Desvinculación'):'';
+  const eventCodesOn=(row,date)=>departureOn(row,date)?[]:[...new Set((row.eventos||[]).filter(ev=>String(ev.fecha_inicio||'')<=date&&String(ev.fecha_fin||ev.fecha_inicio||'')>=date).map(ev=>codeFor(ev.tipo)))];
   const rowsTotal=rows=>rows.reduce((a,row)=>{for(const key of ['encDentro','encFuera','suspendido','diasAdicionales','he','hf','vacaciones','licencias','faltas','otros'])a[key]+=Number(row[key]||0);return a;},{encDentro:0,encFuera:0,suspendido:0,diasAdicionales:0,he:0,hf:0,vacaciones:0,licencias:0,faltas:0,otros:0});
 
   function calendarExportRows(r,row){
     const days=new Date(r.y,r.m,0).getDate(),out=[];
     for(let day=1;day<=days;day++){
       const date=`${r.y}-${String(r.m).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
-      out.push({date,day,base:String(row.turnos?.get(date)||'—'),events:eventCodesOn(row,date).join(' · ')});
+      out.push({date,day,base:String(row.turnos?.get(date)||'—'),events:departureOn(row,date)||eventCodesOn(row,date).join(' · ')});
     }
     return out;
   }

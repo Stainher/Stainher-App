@@ -287,20 +287,26 @@
     const range = typeof window.v1512TurnMonthRange === 'function' ? window.v1512TurnMonthRange(y,m) : {start:`${y}-${String(m).padStart(2,'0')}-01`,end:`${y}-${String(m).padStart(2,'0')}-31`};
     const view=window.state?.v1520TurnData;
     const historical=view?.selection&&view.range.start===range.start?view:null;
-    const [eq,pq,sq,rq] = await Promise.all([
+    const [eq,pq,sq,rq,dq] = await Promise.all([
       window.sb.from('turnos_novedades_v15').select('*').lte('fecha_inicio',range.end).gte('fecha_fin',range.start).order('fecha_inicio',{ascending:true}),
       window.sb.from('perfiles').select('id,nombre,rol'),
       window.sb.from('turnos_malla_v1512').select('user_id,fecha,turno_base').gte('fecha',range.start).lte('fecha',range.end).order('fecha',{ascending:true}),
-      window.sb.from('solicitudes_v15').select('id,estado,tipo')
+      window.sb.from('solicitudes_v15').select('id,estado,tipo'),
+      window.sb.from('dotacion_contrato').select('user_id,fecha_desvinculacion,motivo_desvinculacion').not('fecha_desvinculacion','is',null)
     ]);
     if (eq.error) throw eq.error;
     if (pq.error) throw pq.error;
     if (sq.error) throw sq.error;
     if (rq.error) throw rq.error;
+    if (dq.error) throw dq.error;
+    const departures=new Map((dq.data||[]).filter(row=>row.user_id).map(row=>[String(row.user_id),row]));
+    const beforeDeparture=(uid,date)=>{const departure=departures.get(String(uid));return !departure||date<departure.fecha_desvinculacion};
+    const leaveLabel=(uid)=>departures.get(String(uid))?.motivo_desvinculacion||'Desvinculación';
     const activeVacationRequests = new Set((rq.data || [])
       .filter(request => request.tipo === 'vacaciones' && request.estado === 'aprobada')
       .map(request => String(request.id)));
     const reportEvents = (historical?.events || eq.data || []).filter(event => {
+      if (!beforeDeparture(event.user_id,event.fecha_inicio)) return false;
       if (event.tipo !== 'vacaciones' || !event.solicitud_id) return true;
       return activeVacationRequests.has(String(event.solicitud_id));
     });
@@ -312,9 +318,10 @@
       return groups.get(key);
     };
 
+    for(const person of historical?.people||[])ensure(person.user_id);
     reportEvents.forEach(ev => {
       const g = ensure(ev.user_id);
-      const dates = eachDateClipped(String(ev.fecha_inicio || ''),String(ev.fecha_fin || ev.fecha_inicio || ''),range.start,range.end);
+      const dates = eachDateClipped(String(ev.fecha_inicio || ''),String(ev.fecha_fin || ev.fecha_inicio || ''),range.start,range.end).filter(date=>beforeDeparture(ev.user_id,date));
       if (ev.tipo === 'encierro_planificado') dates.forEach(d=>g.encDentro.add(d));
       else if (ev.tipo === 'encierro_no_planificado') {
         const quantity = Number(ev.cantidad);
@@ -332,10 +339,10 @@
       else g.otros += 1;
       g.eventos.push(ev);
     });
-    (historical?.shifts||sq.data||[]).forEach(shift=>ensure(shift.user_id).turnos.set(String(shift.fecha),String(shift.turno_base||'')));
+    (historical?.shifts||sq.data||[]).filter(shift=>beforeDeparture(shift.user_id,shift.fecha)).forEach(shift=>ensure(shift.user_id).turnos.set(String(shift.fecha),String(shift.turno_base||'')));
 
     const rows = [...groups.values()].map(g=>({
-      uid:g.uid,nombre:g.nombre,encDentro:g.encDentro.size,encFuera:g.encFuera,suspendido:g.suspendido.size,diasAdicionales:g.diasAdicionales.size,he:g.he,hf:g.hf,vacaciones:g.vacaciones.size,licencias:g.licencias.size,faltas:g.faltas.size,otros:g.otros,
+      uid:g.uid,nombre:g.nombre,fechaDesvinculacion:departures.get(g.uid)?.fecha_desvinculacion,motivoDesvinculacion:leaveLabel(g.uid),encDentro:g.encDentro.size,encFuera:g.encFuera,suspendido:g.suspendido.size,diasAdicionales:g.diasAdicionales.size,he:g.he,hf:g.hf,vacaciones:g.vacaciones.size,licencias:g.licencias.size,faltas:g.faltas.size,otros:g.otros,
       eventos:g.eventos.sort((a,b)=>String(a.fecha_inicio).localeCompare(String(b.fecha_inicio))),turnos:g.turnos
     })).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
     const total = rows.reduce((a,r)=>({nombre:'TOTAL GENERAL',encDentro:a.encDentro+r.encDentro,encFuera:a.encFuera+r.encFuera,suspendido:a.suspendido+r.suspendido,diasAdicionales:a.diasAdicionales+r.diasAdicionales,he:a.he+r.he,hf:a.hf+r.hf,vacaciones:a.vacaciones+r.vacaciones,licencias:a.licencias+r.licencias,faltas:a.faltas+r.faltas,otros:a.otros+r.otros}),{encDentro:0,encFuera:0,suspendido:0,diasAdicionales:0,he:0,hf:0,vacaciones:0,licencias:0,faltas:0,otros:0});
@@ -360,7 +367,9 @@
     const uid=String(window.state?.v1524TurnReportUser||'');
     return uid?r.rows.filter(row=>row.uid===uid):r.rows;
   }
+  function departureOn(row,date){return row.fechaDesvinculacion&&date>=row.fechaDesvinculacion?row.motivoDesvinculacion:''}
   function eventCodesOn(row,date){
+    if(departureOn(row,date))return [];
     return row.eventos.filter(ev=>String(ev.fecha_inicio||'')<=date&&String(ev.fecha_fin||ev.fecha_inicio||'')>=date).map(ev=>codeFor(ev.tipo));
   }
   function reportLegendHtml(){
@@ -372,7 +381,7 @@
     for(let day=1;day<=days;day++){
       const date=`${r.y}-${String(r.m).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
       const base=row.turnos?.get(date)||'—',events=eventCodesOn(row,date);
-      cells.push(`<span class="v1524-calendar-day"><b class="v1524-calendar-day-number">${day}</b><i class="v1524-calendar-shift base-${escHtml(base)}">${escHtml(base)}</i><small class="v1524-calendar-events">${events.length?escHtml([...new Set(events)].join(' · ')):'&nbsp;'}</small></span>`);
+      cells.push(`<span class="v1524-calendar-day"><b class="v1524-calendar-day-number">${day}</b><i class="v1524-calendar-shift base-${escHtml(base)}">${escHtml(base)}</i><small class="v1524-calendar-events">${departureOn(row,date)?escHtml(departureOn(row,date)):events.length?escHtml([...new Set(events)].join(' · ')):'&nbsp;'}</small></span>`);
     }
     return `<section class="v1524-user-calendar"><h4>${escHtml(row.nombre)}</h4><div class="v1524-calendar-week"><b>Lun</b><b>Mar</b><b>Mié</b><b>Jue</b><b>Vie</b><b>Sáb</b><b>Dom</b>${cells.join('')}</div></section>`;
   }

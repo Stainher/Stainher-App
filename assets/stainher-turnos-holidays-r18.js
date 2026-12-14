@@ -164,6 +164,7 @@
       row.eventos=Array.isArray(row.eventos)?row.eventos:[];
       let autoHours=0;
       for(const holiday of holidays){
+        if(row.fechaDesvinculacion&&holiday.fecha>=row.fechaDesvinculacion)continue;
         const manual=row.eventos.some(ev=>ev.tipo==='feriado'&&!ev.__r18AutoHoliday&&eventCovers(ev,holiday.fecha));
         if(manual)continue;
         const segments=holidaySegments(String(row.uid),holiday.fecha,shiftMap);
