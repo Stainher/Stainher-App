@@ -6,7 +6,7 @@
  */
 (()=>{
   'use strict';
-  const BUILD='20261019-r160-presupuestos-destino-edp';
+  const BUILD='20261215-reasignacion-edp';
   if(window.__STAINHER_PRESUPUESTOS_GGRR_R152__===BUILD)return;
   window.__STAINHER_PRESUPUESTOS_GGRR_R152__=BUILD;
 
@@ -189,17 +189,22 @@
       }
       const assigned=!!row?.estado_pago_id;
       const isStandardization=assigned&&row?.tipo_imputacion==='estandarizacion';
-      if(isStandardization){
+      const label=labelForAssigned(row);
+      if(btn.dataset.currentLabel!==label){
+        btn.dataset.currentLabel=label;
+        if(isStandardization){
         const ep=eps().find(x=>String(x.id)===String(row.estado_pago_id));
         btn.innerHTML=`<span class="r152-ep-line">${esc(ep?.ep_num?`EP${ep.ep_num}`:'EP')}</span><span class="r152-type-line">Estandarización</span>`;
       }else{
         btn.textContent=labelForAssigned(row);
       }
-      btn.disabled=assigned;
+        }
+      btn.disabled=!actions.querySelector('[data-edit]');
+      btn.style.cursor=btn.disabled?'default':'pointer';
       btn.classList.toggle('r152-assigned',assigned);
       btn.classList.toggle('r152-standardization',isStandardization);
       btn.title=assigned
-        ?(row?.tipo_imputacion==='estandarizacion'?'Presupuesto histórico imputado a Estandarización.':'Este presupuesto ya fue asignado a Gastos Reembolsables.')
+        ?'Cambiar destino o Estado de Pago'
         :'Asignar este presupuesto a GGRR o Estandarización en un Estado de Pago.';
     });
   }
@@ -220,10 +225,22 @@
     }).join('');
   }
 
-  function assignmentNotice(){
+  function assignmentNotice(row){
     const destination=document.getElementById('r160Destination')?.value||'gasto_reembolsable';
     const notice=document.getElementById('r160AssignNotice');
     const button=document.querySelector('[data-r152-confirm]');
+    if(row.estado_pago_id){
+      const target=eps().find(e=>String(e.id)===document.getElementById('r152EpSelect').value);
+      const same=String(target?.id)===String(row.estado_pago_id)&&destination===row.tipo_imputacion;
+      const changes=[];
+      if(row.tipo_imputacion==='gasto_reembolsable')changes.push('Se descontarán '+money(row.venta_neta)+' de GGRR del EP'+eps().find(e=>e.id===row.estado_pago_id)?.ep_num+'.');
+      if(destination==='gasto_reembolsable')changes.push('Se sumarán '+money(row.venta_neta)+' a GGRR del EP'+target?.ep_num+'.');
+      else changes.push('El presupuesto quedará vinculado a Estandarización del EP'+target?.ep_num+'.');
+      notice.textContent='Asignación actual · '+labelForAssigned(row)+'. '+(same?'Selecciona otro destino o Estado de Pago.':changes.join(' '));
+      button.disabled=same||!target;
+      button.textContent='Guardar cambio';
+      return;
+    }
     if(notice){
       notice.innerHTML=destination==='estandarizacion'
         ?'El presupuesto quedará vinculado al <b>Estado de Pago seleccionado</b> como <b>Estandarización</b>. No aumentará el monto de Gastos Reembolsables.'
@@ -235,15 +252,16 @@
   function openAssign(id){
     const row=budget(id);
     if(!row)return window.toast?.('Presupuesto no encontrado.','error');
-    if(row.estado_pago_id)return window.toast?.('Este presupuesto ya está asignado a un Estado de Pago.','warn');
+    const editing=!!row.estado_pago_id;
     const all=eps();
     if(!all.length)return window.toast?.('No hay Estados de Pago disponibles para asignar.','error');
-    const suggested=matchingEp(row);
+    const suggested=editing?all.find(e=>e.id===row.estado_pago_id):matchingEp(row);
+    if(!suggested)return window.toast?.('Actualiza el listado de Estados de Pago.','error');
     const root=document.getElementById('modalRoot');
     if(!root)return;
     root.innerHTML=`<div class="modal-bg"><div class="modal" style="width:min(660px,96vw)">
       <div class="row-between">
-        <div><h3>Asignar presupuesto a Estado de Pago</h3><div class="muted">${esc(row.codigo||'')}</div></div>
+        <div><h3>${editing?'Cambiar asignación':'Asignar presupuesto a Estado de Pago'}</h3><div class="muted">${esc(row.codigo||'')}</div></div>
         <button class="btn" type="button" onclick="closeModal()">Cerrar</button>
       </div>
       <div class="r152-ggrr-summary">
@@ -268,9 +286,11 @@
         <button class="btn primary" type="button" data-r152-confirm>Asignar a GGRR</button>
       </div>
     </div></div>`;
-    root.querySelector('#r160Destination')?.addEventListener('change',assignmentNotice);
+    const selector=root.querySelector('#r160Destination');
+    if(editing)selector.value=row.tipo_imputacion;
+    selector.onchange=root.querySelector('#r152EpSelect').onchange=()=>assignmentNotice(row);
     root.querySelector('[data-r152-confirm]')?.addEventListener('click',()=>assign(id));
-    assignmentNotice();
+    assignmentNotice(row);
   }
 
   async function assign(id){
@@ -280,20 +300,32 @@
     if(!row||!epId)return window.toast?.('Selecciona un Estado de Pago.','error');
     if(!['gasto_reembolsable','estandarizacion'].includes(destination))return window.toast?.('Selecciona un destino válido.','error');
     const button=document.querySelector('[data-r152-confirm]');
-    if(button){button.disabled=true;button.textContent='Asignando…';}
+    if(!button||button.disabled)return;
+    const controls=['r160Destination','r152EpSelect'].map(key=>document.getElementById(key));
+    controls.forEach(el=>el.disabled=true);
+    button.disabled=true;
+    button.textContent='Guardando…';
     try{
-      const out=await window.sb.rpc('asignar_presupuesto_edp_r160',{
+      const previous=row.estado_pago_id, oldExpense=row.gasto_reembolsable_id;
+      const out=await window.sb.rpc(previous?'reasignar_presupuesto_edp':'asignar_presupuesto_edp_r160',{
+        ...(previous?{p_ep_anterior:previous,p_tipo_anterior:row.tipo_imputacion,p_version:row.updated_at}:{}),
         p_presupuesto_id:id,
         p_estado_pago_id:epId,
         p_tipo_imputacion:destination
       });
       if(out.error)throw out.error;
       const data=Array.isArray(out.data)?out.data[0]:out.data;
+      if(previous){
+        const origin=eps().find(e=>e.id===previous);
+        if(origin&&data?.saldo_origen!=null)origin.gastos_reembolsables=Number(data.saldo_origen);
+        if(oldExpense&&Array.isArray(window.state.contractData.reemb))window.state.contractData.reemb=window.state.contractData.reemb.filter(x=>x.id!==oldExpense);
+        row.updated_at=data.version;
+      }
       row.estado_pago_id=data?.estado_pago_id||epId;
       row.gasto_reembolsable_id=data?.gasto_reembolsable_id||null;
       row.tipo_imputacion=data?.tipo_imputacion||destination;
       row.asignado_edp_at=new Date().toISOString();
-      if(destination==='gasto_reembolsable')row.asignado_ggrr_at=row.asignado_edp_at;
+      row.asignado_ggrr_at=destination==='gasto_reembolsable'?row.asignado_edp_at:null;
 
       const ep=eps().find(x=>String(x.id)===String(row.estado_pago_id));
       if(destination==='gasto_reembolsable'&&ep&&data?.nuevo_total_ggrr!=null)ep.gastos_reembolsables=Number(data.nuevo_total_ggrr);
@@ -319,11 +351,12 @@
       }
 
       window.closeModal?.();
-      decorate();
+      if(window.state?.contractTab==='presupuestos'&&typeof window.renderContractTab==='function')window.renderContractTab();
+      else decorate();
       const label=destination==='estandarizacion'?'Estandarización':'Gasto Reembolsable';
       window.toast?.(`Presupuesto asignado a EP${data?.ep_num||ep?.ep_num||''} como ${label}.`,'success');
     }catch(error){
-      if(button){button.disabled=false;assignmentNotice();}
+      if(button.isConnected){controls.forEach(el=>el.disabled=false);button.disabled=false;assignmentNotice(row);}
       window.toast?.(error.message||String(error),'error');
     }
   }
