@@ -226,6 +226,7 @@
     page.querySelector('[data-r18-tab="novedades"]')?.addEventListener('click',()=>{window.state.v1520TurnTab='novedades';directRender()});
     page.querySelector('[data-r18-template]')?.addEventListener('click',()=>window.v1514DownloadTurnTemplate?.());
     page.querySelector('[data-r18-import]')?.addEventListener('click',()=>window.v1514OpenTurnImport?.());
+    page.querySelector('[data-r18-medical]')?.addEventListener('click',()=>window.v15MedicalLeaveModal());
     page.querySelector('[data-r18-new]')?.addEventListener('click',()=>window.v1520OpenTurnEvent?.());
     page.querySelector('[data-r18-report]')?.addEventListener('click',()=>{if(typeof window.v1516OpenTurnMonthlyReport==='function')window.v1516OpenTurnMonthlyReport();else window.v1520TurnReport?.()});
     page.querySelector('[data-r18-refresh]')?.addEventListener('click',()=>directRender());
@@ -254,12 +255,13 @@
       const now=new Date(),todayIso=iso(now.getFullYear(),now.getMonth()+1,now.getDate()),ref=todayIso>=d.range.start&&todayIso<=d.range.end?todayIso:d.range.start,cov=coverage(d,idx,ref);
       const buildStart=performance.now();
       const groupOptions=(d.groups||[]).map(([id,n])=>`<option value="${esc(id)}" ${String(window.state.turnGroupV1512||'')===String(id)?'selected':''}>${esc(n)}</option>`).join('');
+      const medical=['administrador','recursos_humanos'].includes(window.v11Role?.())&&!window.state.v15PreviewRole;
       const personnelFilter=['administrador','gerente'].includes(String(window.v11Role?.()||''))?`<label>Personal<select class="field" data-r18-personnel><option value="">Activo</option><option value="inactive" ${d.selection==='inactive'?'selected':''}>Desactivado · todos</option>${(d.inactivePeople||[]).map(p=>`<option value="${esc(p.user_id)}" ${d.selection===String(p.user_id)?'selected':''}>${esc(p.nombre)}</option>`).join('')}</select></label>`:'';
       const tab=window.state.v1520TurnTab;
       const content=tab==='malla'?matrixHtml(d,idx,y,m,edit):eventsHtml(d,idx,edit);
       const html=`<div class="topbar"><div><h2>Turnos y Novedades</h2><p>Planifica y consulta la malla A/C/L y los eventos reales de la dotación.</p></div></div>
         <div class="r18-turn-meta"><span class="status ok">Turnos directos · r18</span><span>${(d.people||[]).length} colaborador(es) · ${loadMs} ms datos</span></div>
-        <div class="r18-turn-actions">${edit?'<button class="btn" data-r18-template>↓ Plantilla anual</button><button class="btn" data-r18-import>↑ Importar Excel</button><button class="btn primary" data-r18-new>+ Nuevo evento</button>':''}<button class="btn" data-r18-report>↓ Informe</button>${edit?'<button class="btn" data-r18-refresh>↻ Actualizar vista</button>':''}</div>
+        <div class="r18-turn-actions">${edit?'<button class="btn" data-r18-template>↓ Plantilla anual</button><button class="btn" data-r18-import>↑ Importar Excel</button><button class="btn primary" data-r18-new>+ Nuevo evento</button>':''}${medical?'<button type="button" class="btn" data-r18-medical>+ Registrar licencia médica</button>':''}<button class="btn" data-r18-report>↓ Informe</button>${edit?'<button class="btn" data-r18-refresh>↻ Actualizar vista</button>':''}</div>
         <div class="r18-turn-toolbar"><button class="btn" data-r18-prev>‹</button><div class="r18-month">${esc(monthName(m))} ${y}</div><button class="btn" data-r18-next>›</button><label>Grupo<select class="field" data-r18-group><option value="">Todos</option>${groupOptions}</select></label>${personnelFilter}</div>
         <div class="r18-kpis"><div class="r18-kpi"><span>Programados · ${esc(fmtDate(ref))}</span><b>${cov.scheduled}</b></div><div class="r18-kpi"><span>Disponibles efectivos</span><b>${cov.available}</b></div><div class="r18-kpi"><span>Ausentes programados</span><b>${cov.absent}</b></div><div class="r18-kpi"><span>Días adicionales · mes</span><b>${idx.additional.size}</b><small>Acumulado del mes seleccionado</small></div><div class="r18-kpi"><span>Cobertura operativa</span><b>${cov.pct.toFixed(1)}%</b><small>No utiliza dotación contractual</small></div></div>
         <div class="r18-kpis r18-kpis-secondary"><div class="r18-kpi"><span>Encierro dentro de turno</span><b>${idx.inside.size}</b></div><div class="r18-kpi"><span>Encierro fuera de turno</span><b>${idx.outside.size}</b></div><div class="r18-kpi"><span>Suspendido por encierro</span><b>${idx.suspended.size}</b></div></div>
