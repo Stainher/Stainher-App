@@ -1,10 +1,10 @@
 {
   "app": "Stainher App",
   "version": "V15.24",
-  "revision": "R430",
-  "build": "20261119-r430-presupuestos-alcance",
+  "revision": "R431",
+  "build": "20261218-r431-datos-garantia",
   "path": "./",
-  "publishedAt": "2026-11-19",
+  "publishedAt": "2026-12-18",
   "operationalStatus": {
     "status": "base funcional confirmada",
     "confirmedBy": "Ismael Gálvez",
