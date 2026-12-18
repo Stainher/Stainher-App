@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-stainher-revision="R431" data-stainher-native-staffing>
+<html lang="es" data-stainher-revision="R432" data-stainher-native-staffing>
 <head>
   <base href="./assets/">
   <link rel="manifest" href="../manifest.webmanifest" />
@@ -10,6 +10,25 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <script defer src="stainher-v1524-release-refresh-r231.js?build=20261119-r430-presupuestos-alcance"></script>
+  <style id="stainher-r432-guarantee-countdown">
+    #page-contrato .v1520-guarantee-record{margin:14px 0}
+    #page-contrato .v1520-guarantee-record>.row-between{gap:10px;flex-wrap:wrap}
+    #page-contrato .v1520-guarantee-record>.row-between h4{margin:0}
+    #page-contrato .v1520-guarantee-timing{display:grid;grid-template-columns:minmax(150px,.8fr) minmax(185px,1.05fr) minmax(220px,1.4fr);gap:14px;align-items:center;margin:14px 0;padding:14px;border:1px solid var(--guar-border);border-left:5px solid var(--guar-accent);border-radius:10px;background:var(--guar-bg)!important;color:var(--guar-text)!important}
+    #page-contrato .v1520-guarantee-timing.ok{--guar-bg:#ecf8f0;--guar-accent:#23834d;--guar-border:#b0d9bf;--guar-text:#185b36}
+    #page-contrato .v1520-guarantee-timing.warn{--guar-bg:#fff5df;--guar-accent:#be730b;--guar-border:#e7c58a;--guar-text:#784501}
+    #page-contrato .v1520-guarantee-timing.bad{--guar-bg:#fff0ef;--guar-accent:#bd382c;--guar-border:#eeb7b1;--guar-text:#9c291f}
+    #page-contrato .v1520-guarantee-timing.neutral{--guar-bg:#eef3f6;--guar-accent:#597389;--guar-border:#cad6df;--guar-text:#365267}
+    #page-contrato .v1520-guarantee-timing :is(strong,b,span){color:var(--guar-text)!important}
+    #page-contrato .v1520-guarantee-days{display:flex;flex-direction:column;min-width:0}
+    #page-contrato .v1520-guarantee-days strong{font-size:clamp(36px,5vw,54px)!important;line-height:1.05;font-weight:750!important;font-variant-numeric:tabular-nums}
+    #page-contrato .v1520-guarantee-days span,#page-contrato .v1520-guarantee-milestones span{font-size:12px;font-weight:600;line-height:1.3}
+    #page-contrato .v1520-guarantee-milestones{display:grid;gap:8px;min-width:0}
+    #page-contrato .v1520-guarantee-milestones>div,#page-contrato .v1520-guarantee-advice{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:13px}
+    #page-contrato .v1520-guarantee-milestones b,#page-contrato .v1520-guarantee-advice b{font-size:15px;font-weight:750!important}
+    @media(max-width:850px){#page-contrato .v1520-guarantee-timing{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#page-contrato .v1520-guarantee-advice{grid-column:1/-1}}
+    @media(max-width:480px){#page-contrato .v1520-guarantee-timing{grid-template-columns:minmax(0,1fr);padding:12px}#page-contrato .v1520-guarantee-advice{grid-column:auto}}
+  </style>
   <style id="home-reminder-style">
     #stainher-reminder-r361{position:fixed;inset:0;margin:auto;width:min(560px,calc(100% - 30px));max-height:min(90dvh,750px);overflow:auto;background:var(--panel,#f8fbff);border:1px solid #94aec6;border-radius:16px;box-shadow:0 18px 70px rgba(0,0,0,.3);color:var(--text,#163450);padding:20px;box-sizing:border-box}
     #stainher-reminder-r361::backdrop{background:rgba(9,24,39,.65)}
@@ -37,12 +56,12 @@
     }
   </style>
   <!-- Stainher App V15.24 r19 · revisión modular 02-09-2026 · Desarrollado por Ismael Gálvez -->
-  <title>Stainher App V15.24 R431</title>
+  <title>Stainher App V15.24 R432</title>
   <script>
   (() => {
     const revision = document.documentElement.dataset.stainherRevision;
     const version = 'V15.24';
-    const build = '20261218-r431-datos-garantia';
+    const build = '20261218-r432-vigencia-garantia';
     window.STAINHER_RELEASE = Object.freeze({version, revision, build});
     window.STAINHER_BUILD = build;
     // Los renderizadores históricos no definen la revisión del documento.
@@ -1305,7 +1324,7 @@ function openPlanModal(){if(!canPlan())return;const ce=currentEdp(),r=edpRange(c
 // =====================================================================
 // ADMINISTRADOR DE CONTRATO
 // =====================================================================
-function renderContrato(){if(!isAdmin()){if($('#page-contrato'))$('#page-contrato').innerHTML='';return;}const tabs=[['resumen','Resumen'],['edp','Estados de Pago'],['reemb','Gastos Reembolsables'],['garantia','Boleta de Garantía']];$('#page-contrato').innerHTML=`<div class="topbar"><div><h2>Administrador de Contrato</h2><p>Gestión ejecutiva, económica y operacional del contrato 4600029879.</p></div><button class="btn" onclick="loadContratoData()">↻ Actualizar</button></div><div class="contract-tabs">${tabs.map(([id,l])=>`<button class="contract-tab ${state.contractTab===id?'active':''}" onclick="setContractTab('${id}')">${l}</button>`).join('')}</div><div id="contractContent"><div class="empty">Cargando información contractual…</div></div>`;loadContratoData()}
+function renderContrato(){if(!isAdmin()){if($('#page-contrato'))$('#page-contrato').innerHTML='';return;}const tabs=[['resumen','Resumen'],['edp','Estados de Pago'],['reemb','Gastos Reembolsables'],['garantia','Datos del contrato']];$('#page-contrato').innerHTML=`<div class="topbar"><div><h2>Administrador de Contrato</h2><p>Gestión ejecutiva, económica y operacional del contrato 4600029879.</p></div><button class="btn" onclick="loadContratoData()">↻ Actualizar</button></div><div class="contract-tabs">${tabs.map(([id,l])=>`<button class="contract-tab ${state.contractTab===id?'active':''}" onclick="setContractTab('${id}')">${l}</button>`).join('')}</div><div id="contractContent"><div class="empty">Cargando información contractual…</div></div>`;loadContratoData()}
 function setContractTab(t){state.contractTab=t;$$('.contract-tab').forEach(b=>b.classList.toggle('active',b.getAttribute('onclick')?.includes(`'${t}'`)));renderContractTab()}
 async function loadContratoData(){if(!isAdmin())return;const qs=await Promise.all([
   sb.from('contrato_datos').select('*').eq('id','principal').maybeSingle(),
@@ -1373,7 +1392,7 @@ const _preventivoStatsV6=preventivoStats;
 preventivoStats=function(rows){return _preventivoStatsV6((rows||[]).filter(r=>r.equipos?.estado!=='retirado'))}
 
 // ADMINISTRACIÓN DEL CONTRATO
-function renderContrato(){if(!isAdmin()){if($('#page-contrato'))$('#page-contrato').innerHTML='';return}const tabs=[['resumen','Resumen'],['edp','Estados de Pago'],['reemb','Gastos Reembolsables'],['garantia','Boleta de Garantía']];$('#page-contrato').innerHTML=`<div class="topbar"><div><h2>Administración del Contrato</h2><p>Gestión ejecutiva, económica y operacional del contrato 4600029879.</p></div><button class="btn" onclick="loadContratoData()">↻ Actualizar</button></div><div class="contract-tabs">${tabs.map(([id,l])=>`<button class="contract-tab ${state.contractTab===id?'active':''}" onclick="setContractTab('${id}')">${l}</button>`).join('')}</div><div id="contractContent"><div class="empty">Cargando información contractual…</div></div>`;decorateTopbars();loadContratoData()}
+function renderContrato(){if(!isAdmin()){if($('#page-contrato'))$('#page-contrato').innerHTML='';return}const tabs=[['resumen','Resumen'],['edp','Estados de Pago'],['reemb','Gastos Reembolsables'],['garantia','Datos del contrato']];$('#page-contrato').innerHTML=`<div class="topbar"><div><h2>Administración del Contrato</h2><p>Gestión ejecutiva, económica y operacional del contrato 4600029879.</p></div><button class="btn" onclick="loadContratoData()">↻ Actualizar</button></div><div class="contract-tabs">${tabs.map(([id,l])=>`<button class="contract-tab ${state.contractTab===id?'active':''}" onclick="setContractTab('${id}')">${l}</button>`).join('')}</div><div id="contractContent"><div class="empty">Cargando información contractual…</div></div>`;decorateTopbars();loadContratoData()}
 async function loadContratoData(){if(!isAdmin())return;const qs=await Promise.all([sb.from('contrato_datos').select('*').eq('id','principal').maybeSingle(),sb.from('estados_pago').select('*').order('ep_num'),sb.from('gastos_reembolsables').select('*').order('anio_edp').order('mes_edp').order('fecha_documento'),sb.from('boletas_garantia').select('*').order('fecha_vencimiento',{ascending:false}),sb.from('vehiculos_contrato').select('*').order('patente'),sb.from('vehiculo_eventos').select('*').order('fecha_inicio',{ascending:false}),sb.from('dotacion_contrato').select('*').order('orden'),sb.from('vehiculo_inventario').select('*').order('categoria').order('orden')]);const err=qs.find(x=>x.error)?.error;if(err){$('#contractContent').innerHTML=`<div class="notice error">${err.message}<br><small>Ejecuta PATCH_V7_MEJORAS.sql en Supabase.</small></div>`;return}state.contractData={contrato:qs[0].data||{},edp:qs[1].data||[],reemb:qs[2].data||[],garantias:qs[3].data||[],vehiculos:qs[4].data||[],vehEventos:qs[5].data||[],dotacion:qs[6].data||[],vehInventario:qs[7].data||[]};renderContractTab()}
 
 // Resumen: alertas reajuste + cumpleaños/feriados dentro de Administración
@@ -1660,7 +1679,7 @@ const _openUserModalV8=openUserModal;
 openUserModal=function(){_openUserModalV8();const sel=$('#userForm select[name="rol"]');if(sel&&!Array.from(sel.options).some(o=>o.value==='confiabilidad')){const o=document.createElement('option');o.value='confiabilidad';o.textContent='confiabilidad';sel.insertBefore(o,sel.querySelector('option[value="consulta"]'))}}
 
 // Administración del Contrato: Forecast + mejoras EDP/Reembolsables/Vehículos/PDF
-renderContrato=function(){if(!isAdmin()){if($('#page-contrato'))$('#page-contrato').innerHTML='';return}const tabs=[['resumen','Resumen'],['edp','Estados de Pago'],['reemb','Gastos Reembolsables'],['forecast','Forecast'],['garantia','Boleta de Garantía']];$('#page-contrato').innerHTML=`<div class="topbar"><div><h2>Administración del Contrato</h2><p>Gestión ejecutiva, económica y operacional del contrato 4600029879.</p></div><button class="btn" onclick="loadContratoData()">↻ Actualizar</button></div><div class="contract-tabs">${tabs.map(([id,l])=>`<button class="contract-tab ${state.contractTab===id?'active':''}" onclick="setContractTab('${id}')">${l}</button>`).join('')}</div><div id="contractContent"><div class="empty">Cargando información contractual…</div></div>`;decorateTopbars();loadContratoData()}
+renderContrato=function(){if(!isAdmin()){if($('#page-contrato'))$('#page-contrato').innerHTML='';return}const tabs=[['resumen','Resumen'],['edp','Estados de Pago'],['reemb','Gastos Reembolsables'],['forecast','Forecast'],['garantia','Datos del contrato']];$('#page-contrato').innerHTML=`<div class="topbar"><div><h2>Administración del Contrato</h2><p>Gestión ejecutiva, económica y operacional del contrato 4600029879.</p></div><button class="btn" onclick="loadContratoData()">↻ Actualizar</button></div><div class="contract-tabs">${tabs.map(([id,l])=>`<button class="contract-tab ${state.contractTab===id?'active':''}" onclick="setContractTab('${id}')">${l}</button>`).join('')}</div><div id="contractContent"><div class="empty">Cargando información contractual…</div></div>`;decorateTopbars();loadContratoData()}
 renderContractTab=function(){if(!$('#contractContent'))return;({resumen:renderContractResumen,edp:renderContractEdp,reemb:renderContractReemb,forecast:renderContractForecastV8,garantia:renderContractGarantia,vehiculos:renderContractVehiculos,dotacion:renderContractDotacion}[state.contractTab]||renderContractResumen)()}
 
 function reajusteRangesV8(rows){const a=[...(rows||[])].sort((x,y)=>Number(x.ep_num)-Number(y.ep_num));const out=[];a.forEach(r=>{const pct=Number(r.reajuste_pct)||0,last=out[out.length-1];if(last&&Math.abs(last.pct-pct)<1e-9){last.end=r}else out.push({pct,start:r,end:r})});return out}
@@ -9737,7 +9756,7 @@ renderCorrectivoShell=function(){_v1516CorrShell();setTimeout(v1516ArrangeCorrec
 ===================================================================== */
 state.contractDataV1516Loaded=!!state.contractDataV1516Loaded;state.contractLoadingV1516=false;state.contractUpdatedAtV1516=state.contractUpdatedAtV1516||null;
 function v1516ContractShell(){
-  const tabs=[['resumen','Resumen'],['edp','Estados de Pago'],['reemb','Gastos Reembolsables'],['forecast','Forecast'],['garantia','Boleta de Garantía']];
+  const tabs=[['resumen','Resumen'],['edp','Estados de Pago'],['reemb','Gastos Reembolsables'],['forecast','Forecast'],['garantia','Datos del contrato']];
   document.getElementById('page-contrato').innerHTML=`<div class="topbar"><div></div><div class="actions"><span id="v1516ContractStatus" class="v1516-contract-status">${state.contractUpdatedAtV1516?'Actualizado '+state.contractUpdatedAtV1516.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'}):''}</span><button class="btn" onclick="loadContratoData()">↻ Actualizar</button></div></div><div class="contract-tabs v1516-contract-tabs">${tabs.map(([id,l])=>`<button class="contract-tab ${state.contractTab===id?'active':''}" onclick="setContractTab('${id}')">${l}</button>`).join('')}</div><div id="contractContent">${state.contractDataV1516Loaded?'':'<div class="empty">Cargando información contractual…</div>'}</div>`;
   v1514SetGlobalHeader('contrato');
 }
@@ -10107,7 +10126,7 @@ renderLiderazgoV95=async function(){if(['supervisor','tecnico'].includes(v11Role
 function v1517InCurrentYear(date,days){const y=new Date().getFullYear();if(date){const d=new Date(String(date).slice(0,10)+'T12:00:00');return !Number.isNaN(d.getTime())&&d.getFullYear()===y&&d>=new Date(new Date().setHours(0,0,0,0))}const end=new Date(y,11,31,23,59,59);return Number(days)>=0&&Number(days)<=Math.ceil((end-new Date())/86400000)}
 function v1517RenderAlerts(items){
   const box=document.getElementById('homeImpactAlerts');if(!box)return;const sorted=[...items].sort((a,b)=>(a.days??99999)-(b.days??99999)),filtered=sorted.filter(a=>v152AlertFilter==='todas'||a.kind===v152AlertFilter),filters=[['todas','Todas'],['dotacion','Dotación'],['cumpleanos','Cumpleaños'],['feriados','Feriados'],['recordatorios','Recordatorios']];
-  box.innerHTML=`<div class="v153-home-head"><div><h3>Alertas y próximos hitos</h3><small>${filtered.length} evento(s) pendientes en ${new Date().getFullYear()}</small></div><div class="v153-home-actions"><button type="button" class="btn primary" popovertarget="stainher-reminder-r361" popovertargetaction="show" aria-haspopup="dialog">+ Nuevo recordatorio / alerta</button></div></div><div class="v152-alert-filterbar">${filters.map(([k,l])=>`<button class="btn ${v152AlertFilter===k?'primary':''}" onclick="v152SetAlertFilter('${k}')">${l}</button>`).join('')}</div><div class="v152-alert-list">${filtered.map(a=>{const lv=v152AlertLevel(a.days),canDelete=a.manual&&(isAdmin()||a.creator===state.session?.user?.id);return `<div class="v152-alert-card ${lv} ${a.manual?'manual':''}"><div class="v152-alert-icon">${a.icon||'🔔'}</div><div class="v152-alert-main"><b>${esc(a.title||'Alerta')}</b><small>${esc(a.txt||'')}</small>${a.manual?`<span class="v153-scope">${esc(v153ScopeLabel(a.scope))}</span>`:''}</div><div class="v152-alert-days"><b>${a.days==null?'—':Math.abs(a.days)}</b><small>${a.days<0?'días vencido':'días'}</small></div>${canDelete?`<button class="v152-alert-delete" title="Eliminar recordatorio" onclick="deleteReminderV95('${a.id}')">×</button>`:''}</div>`}).join('')||'<div class="empty">Sin alertas pendientes para el año vigente.</div>'}</div>`;
+  box.innerHTML=`<div class="v153-home-head"><div><h3>Alertas y próximos hitos</h3><small>${filtered.length} evento(s) pendientes en ${new Date().getFullYear()}</small></div><div class="v153-home-actions"><button type="button" class="btn primary" popovertarget="stainher-reminder-r361" popovertargetaction="show" aria-haspopup="dialog">+ Nuevo recordatorio / alerta</button></div></div><div class="v152-alert-filterbar">${filters.map(([k,l])=>`<button class="btn ${v152AlertFilter===k?'primary':''}" onclick="v152SetAlertFilter('${k}')">${l}</button>`).join('')}</div><div class="v152-alert-list">${filtered.map(a=>{const lv=a.kind==='garantia'?(a.days<=30?'critical':'soon'):v152AlertLevel(a.days),canDelete=a.manual&&(isAdmin()||a.creator===state.session?.user?.id);return `<div class="v152-alert-card ${lv} ${a.manual?'manual':''}"><div class="v152-alert-icon">${a.icon||'🔔'}</div><div class="v152-alert-main"><b>${esc(a.title||'Alerta')}</b><small>${esc(a.txt||'')}</small>${a.manual?`<span class="v153-scope">${esc(v153ScopeLabel(a.scope))}</span>`:''}</div><div class="v152-alert-days"><b>${a.days==null?'—':Math.abs(a.days)}</b><small>${a.days<0?'días vencido':'días'}</small></div>${canDelete?`<button class="v152-alert-delete" title="Eliminar recordatorio" onclick="deleteReminderV95('${a.id}')">×</button>`:''}</div>`}).join('')||'<div class="empty">Sin alertas pendientes para el año vigente.</div>'}</div>`;
 }
 renderHomeAlertsV95=async function(){
   const box=document.getElementById('homeImpactAlerts');if(!box)return;const items=[],year=new Date().getFullYear(),today=new Date();today.setHours(0,0,0,0);
@@ -10341,9 +10360,11 @@ renderHomeAlertsV95=async function(){
   try{(CHILE_HOLIDAYS||[]).map(([date,name])=>({date,name,d:new Date(date+'T12:00:00')})).filter(x=>x.d.getFullYear()===year&&x.d>=today).forEach(x=>items.push({kind:'feriados',icon:'🇨🇱',title:'Feriado',txt:`${x.name} · ${fmtDateCL(x.date)}`,date:x.date,days:Math.round((x.d-today)/86400000)}))}catch(_){}
   try{const rows=await v1512AlertDotacionRows();(rows||[]).filter(p=>p.estado==='activo').forEach(p=>(V13_EXP_FIELDS||[]).forEach(([k,l])=>{if(k==='fecha_exp_licencia_interna'&&typeof v14HasInternalLicense==='function'&&!v14HasInternalLicense(p))return;if(p[k])items.push({kind:'dotacion',icon:'📄',title:l,txt:`${p.nombre} · ${v95TextDate(p[k])}`,date:p[k],days:v12Days(p[k])})}))}catch(e){console.warn('dotación',e)}
   try{const {data:r,error}=await sb.rpc('recordatorios_visibles_v153');if(error)throw error;(r||[]).forEach(x=>items.push({kind:'recordatorios',manual:true,id:x.id,creator:x.created_by,scope:x.visibilidad,icon:x.tipo==='alerta'?'⚠️':x.tipo==='hito'?'◆':'🔔',title:x.titulo||'Recordatorio',txt:`${x.descripcion||x.tipo||'Recordatorio'} · ${v95TextDate(x.fecha_evento)}`,date:x.fecha_evento,days:v95Days? v95Days(x.fecha_evento):v12Days(x.fecha_evento)}))}catch(e){console.warn('recordatorios',e)}
+  if(canViewV11('contrato'))try{const {data,error}=await sb.from('boletas_garantia').select('numero,fecha_vencimiento,estado').eq('estado','vigente');if(error)throw error;items.push(...v1520RenewalHomeItems(data,now))}catch(e){console.warn('garantías contractuales',e)}
   if(version!==homeAlertsRenderVersion||!box.isConnected)return;
   const filters=[['todas','Todas'],['dotacion','Dotación'],['cumpleanos','Cumpleaños'],['feriados','Feriados'],['recordatorios','Recordatorios']];
   const filtered=items.filter(a=>{
+    if(a.kind==='garantia')return v152AlertFilter==='todas';
     if(v152AlertFilter==='recordatorios')return a.manual;
     if(a.days!=null&&a.days<0&&!a.manual)return false;
     const date=a.date?new Date(String(a.date).slice(0,10)+'T12:00:00'):null;
@@ -10529,7 +10550,7 @@ const _v1519OpenPersonBase=openPersonModal;openPersonModal=function(id=''){_v151
 
 /* =========================== CONTRATO ================================ */
 state.v1519ContractCache=state.v1519ContractCache||{};state.v1519ContractLoading=state.v1519ContractLoading||{};
-function v1519ContractTabs(){return [['resumen','Resumen'],['edp','Estados de Pago'],['reemb','Gastos Reembolsables'],['forecast','Forecast'],['garantia','Boleta de Garantía']].map(([k,l])=>`<button class="btn ${state.contractTab===k?'active':''}" onclick="setContractTab('${k}')">${l}</button>`).join('')}
+function v1519ContractTabs(){return [['resumen','Resumen'],['edp','Estados de Pago'],['reemb','Gastos Reembolsables'],['forecast','Forecast'],['garantia','Datos del contrato']].map(([k,l])=>`<button class="btn ${state.contractTab===k?'active':''}" onclick="setContractTab('${k}')">${l}</button>`).join('')}
 renderContrato=function(){if(!canViewV11('contrato'))return;state.contractTab=state.contractTab||'resumen';const p=document.getElementById('page-contrato');if(!p)return;if(!p.querySelector('.v1519-contract-shell'))p.innerHTML=`<div class="v1519-contract-shell"><div class="v1519-contract-head"><div><h2>Resumen del Contrato</h2><p>Indicadores ejecutivos, económicos y operacionales del contrato.</p></div><div class="v1519-contract-refresh"><span id="v1519ContractStatus" class="muted">Sin actualizar</span><button class="btn" onclick="v1519RefreshContractTab(true)">↻ Actualizar</button></div></div><div class="v1519-contract-tabs" id="v1519ContractTabs"></div><div id="contractContent" class="v1519-contract-body"></div></div>`;document.getElementById('v1519ContractTabs').innerHTML=v1519ContractTabs();v1514SetGlobalHeader('contrato');v1519LoadContractTab(state.contractTab)};
 setContractTab=function(tab){state.contractTab=tab;const tabs=document.getElementById('v1519ContractTabs');if(tabs)tabs.innerHTML=v1519ContractTabs();v1519LoadContractTab(tab)};
 async function v1519Query(key,fn,force=false){if(!force&&state.v1519ContractCache[key])return state.v1519ContractCache[key];const r=await fn();if(r.error)throw r.error;state.v1519ContractCache[key]=r.data??null;return state.v1519ContractCache[key]}
@@ -10896,7 +10917,7 @@ async function renderContractMonthlyKpi(){
     if(body.isConnected)body.textContent='No se pudo cargar el registro. '+(error.message||String(error));
   }
 }
-function v1520ContractTabs(){return [['resumen','Resumen'],['edp','Estados de Pago'],['reemb','Gastos Reembolsables'],['kpi_mensual','KPI mensual'],['forecast','Forecast'],['garantia','Boleta de Garantía']].map(([k,l])=>`<button class="btn ${state.contractTab===k?'active':''}" onclick="setContractTab('${k}')">${l}</button>`).join('')}
+function v1520ContractTabs(){return [['resumen','Resumen'],['edp','Estados de Pago'],['reemb','Gastos Reembolsables'],['kpi_mensual','KPI mensual'],['forecast','Forecast'],['garantia','Datos del contrato']].map(([k,l])=>`<button class="btn ${state.contractTab===k?'active':''}" onclick="setContractTab('${k}')">${l}</button>`).join('')}
 renderContrato=async function(){
   if(!canViewV11('contrato'))return;const p=document.getElementById('page-contrato');if(!p)return;v1520SetHeader('contrato');p.innerHTML=`<div class="topbar"><div></div><div class="actions"><span id="v1520ContractStatus" class="muted"></span><button class="btn" onclick="loadContratoData()">↻ Actualizar</button></div></div><div class="v1520-tabs">${v1520ContractTabs()}</div>${!v1520CanEdit('contrato')?'<div class="v1520-readonly">Modo lectura: puedes consultar toda la información contractual, pero no modificarla.</div>':''}<div id="contractContent"><div class="empty">Cargando información contractual…</div></div>`;await v1520LoadContractTab(state.contractTab,false)
 };
@@ -10909,15 +10930,61 @@ renderContractEdp=function(){const c=document.getElementById('contractContent'),
 renderContractReemb=function(){const c=document.getElementById('contractContent'),eps=[...(state.contractData?.edp||[])].sort((a,b)=>b.ep_num-a.ep_num),sel=Number(state.reembEp||eps[0]?.ep_num||0);state.reembEp=sel;const ep=eps.find(x=>Number(x.ep_num)===sel)||eps[0],rows=(state.contractData?.reemb||[]).filter(x=>Number(x.ep_num)===Number(ep?.ep_num)).sort((a,b)=>String(b.fecha_documento||'').localeCompare(String(a.fecha_documento||''))),sum=rows.reduce((a,x)=>a+Number(x.monto_detalle||0),0);c.innerHTML=`<div class="row-between"><div><h3>Gastos Reembolsables</h3><div class="muted">Detalle documental y conciliación por Estado de Pago.</div></div>${v1520CanEdit('contrato')?'<button class="btn primary" onclick="openReembModal()">+ Agregar gasto</button>':''}</div><div class="toolbar"><label>EDP <select class="field" onchange="state.reembEp=Number(this.value);renderContractReemb()">${eps.map(x=>`<option value="${x.ep_num}" ${Number(x.ep_num)===Number(ep?.ep_num)?'selected':''}>EP${x.ep_num} · ${v1520MonthLabel(x.anio_edp,x.mes_edp)}</option>`).join('')}</select></label><button class="btn" onclick="downloadReembReportV9?.()">Generar informe</button></div><div class="v1520-kpis"><div class="v1520-kpi"><span>Documentos</span><b>${rows.length}</b></div><div class="v1520-kpi"><span>Detalle neto</span><b>${v1520Money(sum)}</b></div><div class="v1520-kpi"><span>Reconocido EDP</span><b>${v1520Money(ep?.gastos_reembolsables||0)}</b></div></div><div class="v1520-table-wrap"><table class="v1520-table"><thead><tr><th>Fecha</th><th>Código</th><th>Equipo</th><th>Detalle</th><th class="num">Monto neto</th>${v1520CanEdit('contrato')?'<th></th>':''}</tr></thead><tbody>${rows.map(r=>`<tr><td>${v1520Date(r.fecha_documento)}</td><td>${esc(r.codigo_documento||'—')}</td><td>${esc(r.equipo||'—')}</td><td>${esc(r.detalle||'—')}</td><td class="num">${v1520Money(r.monto_detalle)}</td>${v1520CanEdit('contrato')?`<td><button class="btn" onclick="v1512EditReemb('${r.id}')">Editar</button></td>`:''}</tr>`).join('')||'<tr><td colspan="6" class="empty">Sin gastos para este EDP.</td></tr>'}</tbody></table></div>`};
 renderContractForecastV8=function(){state.forecastYear=state.forecastYear||new Date().getFullYear();const c=document.getElementById('contractContent');c.innerHTML=`<div class="row-between v1521-forecast-head"><div><h3>Forecast contractual</h3><div class="muted">Proyección calculada desde Plan Matriz, programación preventiva, costos unitarios y Estados de Pago reales.</div></div><div class="actions"><select id="forecastYear" class="field">${[state.forecastYear-1,state.forecastYear,state.forecastYear+1].map(y=>`<option value="${y}" ${y===state.forecastYear?'selected':''}>${y}</option>`).join('')}</select><button class="btn primary" onclick="state.forecastYear=Number(document.getElementById('forecastYear').value);loadForecastV9()">Actualizar</button></div></div><div id="forecastBody"><div class="empty">Calculando Forecast…</div></div>`;loadForecastV9()};
 function v1520GuaranteeContractHtml(ct){
-  if(!ct?.numero_contrato)return '<div class="panel"><h4>Datos del contrato</h4><div class="muted">No se pudo cargar la ficha contractual. Utiliza Actualizar para consultar nuevamente.</div></div>';
+  if(!ct?.numero_contrato)return '<div class="panel" data-no-collapse="1"><h4>Ficha contractual</h4><div class="muted">No se pudo cargar la ficha contractual. Utiliza Actualizar para consultar nuevamente.</div></div>';
   const sap=ct.datos_sap_garantia||{};
   const field=(label,value)=>`<dt>${esc(label)}</dt><dd>${esc(value==null||value===''?'—':String(value))}</dd>`;
   const money=value=>value==null?'—':v1520Money(value);
   const core=[['Contrato N°',ct.numero_contrato],['Contratista',ct.empresa_contratista],['RUT',ct.rut_contratista],['Servicio',ct.nombre_servicio],['Fecha del contrato (SAP)',v1520Date(sap.fecha_contrato)],['Inicio de vigencia',v1520Date(ct.fecha_inicio)],['Término de vigencia',v1520Date(ct.fecha_termino)],['Plazo',ct.plazo_meses!=null?ct.plazo_meses+' meses':null],['Monto inicial registrado',money(ct.valor_inicial)],['Monto vigente registrado',money(ct.valor_vigente)]];
   const ref=[['Administrador Codelco',sap.administrador_codelco||ct.administrador_codelco],['Administrador EECC',ct.administrador_eecc],['Autorizador del contrato',sap.autorizador_contrato],['Grupo de compras',sap.grupo_compras],['Organización de compras',sap.organizacion_compras],['Control dotacional SAP',sap.control_dotacional==null?null:sap.control_dotacional?'Sí':'No'],['Dotación contratista (SAP)',sap.dotacion_contratista],['Dotación subcontratista (SAP)',sap.dotacion_subcontratista]];
-  return `<section class="panel" style="margin:14px 0"><h4 style="margin:0 0 12px">Datos del contrato</h4><div class="v1520-contract-summary"><div class="v1520-contract-card"><h4>Identificación y vigencia</h4><dl class="v1520-dl">${core.map(([label,value])=>field(label,value)).join('')}</dl></div><div class="v1520-contract-card"><h4>Datos Codelco / SAP</h4><dl class="v1520-dl">${ref.map(([label,value])=>field(label,value)).join('')}</dl>${sap.fuente?`<small class="muted">${esc(sap.fuente)} · Dotación SAP referencial; no modifica la dotación operacional registrada.</small>`:''}</div></div></section>`;
+  return `<section class="panel" data-no-collapse="1" style="margin:14px 0"><h4 style="margin:0 0 12px">Ficha contractual</h4><div class="v1520-contract-summary"><div class="v1520-contract-card"><h4>Identificación y vigencia</h4><dl class="v1520-dl">${core.map(([label,value])=>field(label,value)).join('')}</dl></div><div class="v1520-contract-card"><h4>Datos Codelco / SAP</h4><dl class="v1520-dl">${ref.map(([label,value])=>field(label,value)).join('')}</dl>${sap.fuente?`<small class="muted">${esc(sap.fuente)} · Dotación SAP referencial; no modifica la dotación operacional registrada.</small>`:''}</div></div></section>`;
 }
-renderContractGarantia=function(){const c=document.getElementById('contractContent'),rows=state.contractData?.garantias||[];c.innerHTML=`<div class="row-between"><div><h3>Boleta de Garantía</h3><div class="muted">Vigencia y seguimiento de garantías contractuales.</div></div>${v1520CanEdit('contrato')?'<button class="btn primary" onclick="openGuaranteeModal()">+ Nueva garantía</button>':''}</div>${v1520GuaranteeContractHtml(state.contractData?.contrato)}${rows.map(g=>{const days=typeof daysUntil==='function'?daysUntil(g.fecha_vencimiento):null,cls=days!=null&&days<30?'bad':days!=null&&days<90?'warn':'ok';return `<div class="panel"><div class="row-between"><div><h4>Boleta N° ${esc(g.numero||'—')}</h4><span class="v1520-status ${cls}">${days==null?'Sin vencimiento':days+' días restantes'}</span></div><b>UF ${Number(g.monto_uf||0).toLocaleString('es-CL')}</b></div><dl class="v1520-dl"><dt>Banco</dt><dd>${esc(g.banco||'—')}</dd><dt>Emisión</dt><dd>${v1520Date(g.fecha_emision)}</dd><dt>Vencimiento</dt><dd>${v1520Date(g.fecha_vencimiento)}</dd><dt>Estado</dt><dd>${esc(g.estado||'—')}</dd><dt>Beneficiario</dt><dd>${esc(g.beneficiario||'—')}</dd><dt>Contrato</dt><dd>${esc(g.contrato_numero||'—')}</dd><dt>Tipo de garantía</dt><dd>${esc(g.tipo||'—')}</dd><dt>Observación</dt><dd>${esc(g.observacion||'—')}</dd></dl></div>`}).join('')||'<div class="empty">Sin garantías registradas.</div>'}`};
+/* Vigencia de garantías: días calendario de Chile, sin desfase por cambio de hora. */
+function v1520GuaranteeDay(date){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(date||'')))return null;
+  const [y,m,d]=date.split('-').map(Number),ms=Date.UTC(y,m-1,d);
+  return Number.isFinite(ms)&&new Date(ms).toISOString().slice(0,10)===date?ms:null;
+}
+function v1520GuaranteeToday(now=new Date()){
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
+  const pick=type=>parts.find(p=>p.type===type)?.value;
+  return [pick('year'),pick('month'),pick('day')].join('-');
+}
+function v1520GuaranteeTiming(g,now=new Date()){
+  const expiry=v1520GuaranteeDay(g.fecha_vencimiento),today=v1520GuaranteeDay(v1520GuaranteeToday(now)),days=expiry==null?null:Math.round((expiry-today)/86400000);
+  const renewal=expiry==null?null:new Date(expiry-90*86400000).toISOString().slice(0,10);
+  const active=!/^(renovad[ao]|devuelt[ao]|anulad[ao]|cancelad[ao]|reemplazad[ao]|inactiv[ao]|cerrad[ao])$/i.test(String(g.estado||'').trim());
+  const severity=days==null?'warn':days<=30?'bad':days<=90?'warn':'ok';
+  const title=days==null?'Sin fecha de vencimiento':days<0?'Boleta vencida':days===0?'Vence hoy':days<=30?'Renovación urgente':days<=90?'Iniciar renovación':'Vigente';
+  const alert=active&&days!=null&&days<=90;
+  return {days,renewal,active,severity:active?severity:'neutral',title:active?title:'Garantía histórica',alert};
+}
+function v1520GuaranteeClockHtml(g,now=new Date()){
+  const t=v1520GuaranteeTiming(g,now),days=t.days;
+  const count=days==null?'—':Math.abs(days),unit=days==null?'Sin fecha registrada':days<0?'Días desde el vencimiento':days===0?'Días restantes · vence hoy':'Días restantes de vigencia';
+  const caption=!t.active?'Garantía histórica; no genera alerta de renovación.':days==null?'Registra una fecha de vencimiento para calcular la vigencia.':days>90?'La alerta se activará 90 días antes del vencimiento.':days<0?'La garantía está vencida. Gestionar su regularización a la brevedad.':days<=30?'Gestionar la renovación con carácter urgente.':'Ya se alcanzó el plazo de aviso de 90 días. Comenzar con la renovación de la boleta.';
+  return `<div class="v1520-guarantee-timing ${t.severity}" role="status"><div class="v1520-guarantee-days"><strong>${count}</strong><span>${unit}</span></div><div class="v1520-guarantee-milestones"><div><span>Vencimiento</span><b>${v1520Date(g.fecha_vencimiento)}</b></div><div><span>Inicio de renovación (90 días antes)</span><b>${v1520Date(t.renewal)}</b></div></div><div class="v1520-guarantee-advice"><b>${t.alert?'⚠ ':''}${esc(t.title)}</b><span>${esc(caption)}</span></div></div>`;
+}
+function v1520GuaranteeClocksRefresh(){
+  if(state.contractTab!=='garantia'||document.hidden)return;
+  const page=document.getElementById('page-contrato');if(!page||page.classList.contains('hidden'))return;
+  const today=v1520GuaranteeToday(),rows=state.contractData?.garantias||[];
+  page.querySelectorAll('[data-guarantee-clock]').forEach(host=>{
+    const row=rows[Number(host.dataset.guaranteeClock)];
+    if(row&&host.dataset.guaranteeToday!==today){host.innerHTML=v1520GuaranteeClockHtml(row);host.dataset.guaranteeToday=today}
+  });
+}
+function v1520RenewalHomeItems(rows,now=new Date()){
+  return (rows||[]).flatMap(g=>{
+    const t=v1520GuaranteeTiming(g,now);if(!t.alert)return [];
+    return [{kind:'garantia',icon:'🛡️',title:'Boleta de garantía · '+t.title,txt:`Boleta N° ${g.numero||'—'} · Vence ${v1520Date(g.fecha_vencimiento)} · Iniciar renovación`,date:g.fecha_vencimiento,days:t.days}];
+  });
+}
+renderContractGarantia=function(){
+  const c=document.getElementById('contractContent'),rows=state.contractData?.garantias||[];
+  if(!c)return;const today=v1520GuaranteeToday();
+  c.innerHTML=`<div class="row-between"><div><h3>Datos del contrato</h3></div>${v1520CanEdit('contrato')?'<button class="btn primary" onclick="openGuaranteeModal()">+ Nueva garantía</button>':''}</div>${v1520GuaranteeContractHtml(state.contractData?.contrato)}${rows.map((g,i)=>`<section class="panel v1520-guarantee-record" data-no-collapse="1"><div class="row-between"><h4>Boleta de garantía N° ${esc(g.numero||'—')}</h4><b>UF ${Number(g.monto_uf||0).toLocaleString('es-CL')}</b></div><div data-guarantee-clock="${i}" data-guarantee-today="${today}">${v1520GuaranteeClockHtml(g)}</div><dl class="v1520-dl"><dt>Banco</dt><dd>${esc(g.banco||'—')}</dd><dt>Emisión</dt><dd>${v1520Date(g.fecha_emision)}</dd><dt>Vencimiento</dt><dd>${v1520Date(g.fecha_vencimiento)}</dd><dt>Estado</dt><dd>${esc(g.estado||'—')}</dd><dt>Beneficiario</dt><dd>${esc(g.beneficiario||'—')}</dd><dt>Contrato</dt><dd>${esc(g.contrato_numero||'—')}</dd><dt>Tipo de garantía</dt><dd>${esc(g.tipo||'—')}</dd><dt>Observación</dt><dd>${esc(g.observacion||'—')}</dd></dl></section>`).join('')||'<div class="empty">Sin garantías registradas.</div>'}`;
+  if(!window.__stainherGuaranteeClock){window.__stainherGuaranteeClock=setInterval(v1520GuaranteeClocksRefresh,60000);document.addEventListener('visibilitychange',v1520GuaranteeClocksRefresh)}
+};
 
 /* =========================== PREVENTIVO ============================ */
 function v1520Planner(){return String(v11Role?.()||'').toLowerCase()==='planificador'&&v1520CanEdit('preventivo')}
