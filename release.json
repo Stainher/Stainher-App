@@ -1,8 +1,8 @@
 {
   "app": "Stainher App",
   "version": "V15.24",
-  "revision": "R431",
-  "build": "20261218-r431-datos-garantia",
+  "revision": "R432",
+  "build": "20261218-r432-vigencia-garantia",
   "path": "./",
   "publishedAt": "2026-12-18",
   "operationalStatus": {
