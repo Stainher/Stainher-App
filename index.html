@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-stainher-revision="R432" data-stainher-native-staffing>
+<html lang="es" data-stainher-revision="R433" data-stainher-native-staffing>
 <head>
   <base href="./assets/">
   <link rel="manifest" href="../manifest.webmanifest" />
@@ -10,6 +10,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <script defer src="stainher-v1524-release-refresh-r231.js?build=20261119-r430-presupuestos-alcance"></script>
+  <style id="stainher-r433-guarantee-proof">
+    #page-contrato .v1520-guarantee-proof{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border-top:1px solid var(--line,#c9d9e4);padding-top:14px;margin-top:16px}
+    #page-contrato .v1520-guarantee-proof-info{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 220px}
+    #page-contrato .v1520-guarantee-proof-info h4{margin:0}
+    #page-contrato .v1520-proof-filename{font-weight:600;overflow-wrap:anywhere;max-width:100%}
+    #page-contrato .v1520-guarantee-proof-actions{display:flex;gap:8px;flex-wrap:wrap;max-width:100%;justify-content:flex-end}
+    @media(max-width:520px){#page-contrato .v1520-guarantee-proof-actions{flex:1 1 100%;justify-content:stretch}#page-contrato .v1520-guarantee-proof-actions>.btn{flex:1 1 100%}}
+  </style>
   <style id="stainher-r432-guarantee-countdown">
     #page-contrato .v1520-guarantee-record{margin:14px 0}
     #page-contrato .v1520-guarantee-record>.row-between{gap:10px;flex-wrap:wrap}
@@ -56,12 +64,12 @@
     }
   </style>
   <!-- Stainher App V15.24 r19 · revisión modular 02-09-2026 · Desarrollado por Ismael Gálvez -->
-  <title>Stainher App V15.24 R432</title>
+  <title>Stainher App V15.24 R433</title>
   <script>
   (() => {
     const revision = document.documentElement.dataset.stainherRevision;
     const version = 'V15.24';
-    const build = '20261218-r432-vigencia-garantia';
+    const build = '20261218-r433-comprobante-garantia';
     window.STAINHER_RELEASE = Object.freeze({version, revision, build});
     window.STAINHER_BUILD = build;
     // Los renderizadores históricos no definen la revisión del documento.
@@ -10936,7 +10944,7 @@ function v1520GuaranteeContractHtml(ct){
   const money=value=>value==null?'—':v1520Money(value);
   const core=[['Contrato N°',ct.numero_contrato],['Contratista',ct.empresa_contratista],['RUT',ct.rut_contratista],['Servicio',ct.nombre_servicio],['Fecha del contrato (SAP)',v1520Date(sap.fecha_contrato)],['Inicio de vigencia',v1520Date(ct.fecha_inicio)],['Término de vigencia',v1520Date(ct.fecha_termino)],['Plazo',ct.plazo_meses!=null?ct.plazo_meses+' meses':null],['Monto inicial registrado',money(ct.valor_inicial)],['Monto vigente registrado',money(ct.valor_vigente)]];
   const ref=[['Administrador Codelco',sap.administrador_codelco||ct.administrador_codelco],['Administrador EECC',ct.administrador_eecc],['Autorizador del contrato',sap.autorizador_contrato],['Grupo de compras',sap.grupo_compras],['Organización de compras',sap.organizacion_compras],['Control dotacional SAP',sap.control_dotacional==null?null:sap.control_dotacional?'Sí':'No'],['Dotación contratista (SAP)',sap.dotacion_contratista],['Dotación subcontratista (SAP)',sap.dotacion_subcontratista]];
-  return `<section class="panel" data-no-collapse="1" style="margin:14px 0"><h4 style="margin:0 0 12px">Ficha contractual</h4><div class="v1520-contract-summary"><div class="v1520-contract-card"><h4>Identificación y vigencia</h4><dl class="v1520-dl">${core.map(([label,value])=>field(label,value)).join('')}</dl></div><div class="v1520-contract-card"><h4>Datos Codelco / SAP</h4><dl class="v1520-dl">${ref.map(([label,value])=>field(label,value)).join('')}</dl>${sap.fuente?`<small class="muted">${esc(sap.fuente)} · Dotación SAP referencial; no modifica la dotación operacional registrada.</small>`:''}</div></div></section>`;
+  return `<section class="panel" data-no-collapse="1" style="margin:14px 0"><h4 style="margin:0 0 12px">Ficha contractual</h4><div class="v1520-contract-summary"><div class="v1520-contract-card"><h4>Identificación y vigencia</h4><dl class="v1520-dl">${core.map(([label,value])=>field(label,value)).join('')}</dl></div><div class="v1520-contract-card"><h4>Datos Codelco / SAP</h4><dl class="v1520-dl">${ref.map(([label,value])=>field(label,value)).join('')}</dl></div></div></section>`;
 }
 /* Vigencia de garantías: días calendario de Chile, sin desfase por cambio de hora. */
 function v1520GuaranteeDay(date){
@@ -10979,10 +10987,89 @@ function v1520RenewalHomeItems(rows,now=new Date()){
     return [{kind:'garantia',icon:'🛡️',title:'Boleta de garantía · '+t.title,txt:`Boleta N° ${g.numero||'—'} · Vence ${v1520Date(g.fecha_vencimiento)} · Iniciar renovación`,date:g.fecha_vencimiento,days:t.days}];
   });
 }
+/* Comprobantes privados de las boletas de garantía. */
+const V1520_GUARANTEE_PROOF_BUCKET='boletas-garantia';
+const V1520_GUARANTEE_PROOF_MAX=10*1024*1024;
+function v1520GuaranteeFind(id){return (state.contractData?.garantias||[]).find(g=>String(g.id)===String(id))}
+function v1520GuaranteeProofHtml(g){
+  const has=!!g.comprobante_path;
+  const stamp=g.comprobante_subido_at?new Date(g.comprobante_subido_at):null;
+  const date=stamp&&!Number.isNaN(stamp.getTime())?stamp.toLocaleDateString('es-CL',{timeZone:'America/Santiago'}):'';
+  return `<div class="v1520-guarantee-proof"><div class="v1520-guarantee-proof-info"><h4>Comprobante de la boleta</h4>${has?`<span class="v1520-proof-filename">${esc(g.comprobante_nombre||'Comprobante adjunto')}</span>${date?`<small class="muted">Cargado el ${esc(date)}</small>`:''}`:'<span class="muted">Sin comprobante adjunto</span>'}</div><div class="v1520-guarantee-proof-actions">${has?`<button type="button" class="btn" data-guarantee-proof-download="${esc(g.id)}">↓ Descargar comprobante</button>`:''}${v1520CanEdit('contrato')?`<button type="button" class="btn primary" data-guarantee-proof-open="${esc(g.id)}">${has?'Reemplazar comprobante':'+ Cargar comprobante'}</button>`:''}</div></div>`;
+}
+async function v1520GuaranteeProofFile(file){
+  if(!file||!file.size)throw new Error('Selecciona un comprobante.');
+  if(file.size>V1520_GUARANTEE_PROOF_MAX)throw new Error('El archivo supera el máximo de 10 MB.');
+  const bytes=new Uint8Array(await file.slice(0,12).arrayBuffer());
+  const ascii=(start,end)=>String.fromCharCode(...bytes.slice(start,end));
+  const pdf=ascii(0,5)==='%PDF-',jpg=bytes[0]===255&&bytes[1]===216&&bytes[2]===255,
+    png=bytes[0]===137&&ascii(1,4)==='PNG'&&bytes[4]===13&&bytes[5]===10&&bytes[6]===26&&bytes[7]===10,
+    webp=ascii(0,4)==='RIFF'&&ascii(8,12)==='WEBP';
+  const kind=pdf?{ext:'pdf',mime:'application/pdf'}:jpg?{ext:'jpg',mime:'image/jpeg'}:png?{ext:'png',mime:'image/png'}:webp?{ext:'webp',mime:'image/webp'}:null;
+  if(!kind)throw new Error('Formato no válido. Selecciona un PDF, JPG, PNG o WEBP.');
+  const clean=String(file.name||'Comprobante').replace(/[\x00-\x1f\x7f/\\]/g,'_').trim().slice(0,180)||'Comprobante';
+  const stem=clean.replace(/\.[^.]+$/,'')||'Comprobante';
+  return {...kind,name:stem+'.'+kind.ext};
+}
+async function v1520StoreGuaranteeProof(g,file){
+  if(!v1520CanEdit('contrato')||!state.session?.user?.id)throw new Error('No tienes permisos para cargar comprobantes.');
+  const kind=await v1520GuaranteeProofFile(file),uid=state.session.user.id;
+  const path=g.id+'/'+uid+'/'+crypto.randomUUID()+'.'+kind.ext;
+  const bucket=sb.storage.from(V1520_GUARANTEE_PROOF_BUCKET);
+  const uploaded=await bucket.upload(path,file,{contentType:kind.mime,upsert:false});
+  if(uploaded.error)throw uploaded.error;
+  const now=new Date().toISOString();
+  try{
+    let q=sb.from('boletas_garantia').update({comprobante_path:path,comprobante_nombre:kind.name,comprobante_subido_at:now,updated_at:now}).eq('id',g.id);
+    q=g.comprobante_path?q.eq('comprobante_path',g.comprobante_path):q.is('comprobante_path',null);
+    const saved=await q.select('id,comprobante_path,comprobante_nombre,comprobante_subido_at,updated_at').maybeSingle();
+    if(saved.error)throw saved.error;
+    if(!saved.data||saved.data.comprobante_path!==path)throw new Error('La boleta cambió durante la carga. Actualiza y vuelve a intentarlo.');
+    return saved.data;
+  }catch(error){
+    // La política de Storage impide retirar un archivo que ya quedó vinculado.
+    try{await bucket.remove([path])}catch(_){}
+    throw error;
+  }
+}
+function v1520OpenGuaranteeProof(id){
+  if(!v1520CanEdit('contrato'))return toast('Contrato está en modo solo lectura.','error');
+  const g=v1520GuaranteeFind(id);if(!g)return toast('No se encontró la boleta. Actualiza la vista.','error');
+  const root=document.getElementById('modalRoot');if(!root)return;
+  root.innerHTML=`<div class="modal-bg"><div class="modal"><div class="row-between"><h3>${g.comprobante_path?'Reemplazar':'Cargar'} comprobante</h3><button type="button" class="btn" data-proof-close onclick="closeModal()">Cerrar</button></div><form id="v1520GuaranteeProofForm" class="form-grid"><div class="full muted">Boleta de garantía N° ${esc(g.numero||'—')}</div><label class="full">Archivo del comprobante<input class="field" name="comprobante" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" required></label><small class="full muted">PDF, JPG, PNG o WEBP · máximo 10 MB.</small><div class="full" data-proof-error role="alert" hidden></div><div class="full actions"><button type="submit" class="btn primary">Guardar comprobante</button></div></form></div></div>`;
+  const form=document.getElementById('v1520GuaranteeProofForm'),submit=form.querySelector('button[type="submit"]'),close=root.querySelector('[data-proof-close]'),errorBox=form.querySelector('[data-proof-error]');
+  form.onsubmit=async e=>{
+    e.preventDefault();if(submit.disabled)return;const file=form.elements.comprobante.files?.[0];
+    submit.disabled=true;close.disabled=true;submit.textContent='Guardando…';errorBox.hidden=true;
+    try{
+      const saved=await v1520StoreGuaranteeProof(g,file);
+      for(const rows of [state.contractData?.garantias,state.v1520ContractCache?.garantias]){const row=rows?.find(x=>String(x.id)===String(id));if(row)Object.assign(row,saved)}
+      if(form.isConnected)closeModal();
+      if(state.contractTab==='garantia'&&!document.getElementById('page-contrato')?.classList.contains('hidden'))renderContractGarantia();
+      toast('Comprobante guardado correctamente','success');
+    }catch(error){
+      errorBox.textContent=error.message||String(error);errorBox.className='full notice error';errorBox.hidden=false;
+      toast('No se pudo guardar el comprobante.','error');
+    }finally{submit.disabled=false;close.disabled=false;submit.textContent='Guardar comprobante'}
+  };
+}
+async function v1520DownloadGuaranteeProof(id,button){
+  if(!canViewV11('contrato'))return;
+  const g=v1520GuaranteeFind(id);if(!g?.comprobante_path)return toast('No hay comprobante asociado.','error');
+  if(button)button.disabled=true;
+  try{
+    const result=await sb.storage.from(V1520_GUARANTEE_PROOF_BUCKET).download(g.comprobante_path);
+    if(result.error)throw result.error;if(!result.data)throw new Error('No se pudo recuperar el comprobante.');
+    const url=URL.createObjectURL(result.data),anchor=document.createElement('a');anchor.href=url;anchor.download=g.comprobante_nombre||'Comprobante';document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }catch(error){toast('No se pudo descargar el comprobante: '+(error.message||String(error)),'error')}
+  finally{if(button)button.disabled=false}
+}
 renderContractGarantia=function(){
   const c=document.getElementById('contractContent'),rows=state.contractData?.garantias||[];
   if(!c)return;const today=v1520GuaranteeToday();
-  c.innerHTML=`<div class="row-between"><div><h3>Datos del contrato</h3></div>${v1520CanEdit('contrato')?'<button class="btn primary" onclick="openGuaranteeModal()">+ Nueva garantía</button>':''}</div>${v1520GuaranteeContractHtml(state.contractData?.contrato)}${rows.map((g,i)=>`<section class="panel v1520-guarantee-record" data-no-collapse="1"><div class="row-between"><h4>Boleta de garantía N° ${esc(g.numero||'—')}</h4><b>UF ${Number(g.monto_uf||0).toLocaleString('es-CL')}</b></div><div data-guarantee-clock="${i}" data-guarantee-today="${today}">${v1520GuaranteeClockHtml(g)}</div><dl class="v1520-dl"><dt>Banco</dt><dd>${esc(g.banco||'—')}</dd><dt>Emisión</dt><dd>${v1520Date(g.fecha_emision)}</dd><dt>Vencimiento</dt><dd>${v1520Date(g.fecha_vencimiento)}</dd><dt>Estado</dt><dd>${esc(g.estado||'—')}</dd><dt>Beneficiario</dt><dd>${esc(g.beneficiario||'—')}</dd><dt>Contrato</dt><dd>${esc(g.contrato_numero||'—')}</dd><dt>Tipo de garantía</dt><dd>${esc(g.tipo||'—')}</dd><dt>Observación</dt><dd>${esc(g.observacion||'—')}</dd></dl></section>`).join('')||'<div class="empty">Sin garantías registradas.</div>'}`;
+  c.innerHTML=`<div class="row-between"><div><h3>Datos del contrato</h3></div>${v1520CanEdit('contrato')?'<button class="btn primary" onclick="openGuaranteeModal()">+ Nueva garantía</button>':''}</div>${v1520GuaranteeContractHtml(state.contractData?.contrato)}${rows.map((g,i)=>`<section class="panel v1520-guarantee-record" data-no-collapse="1"><div class="row-between"><h4>Boleta de garantía N° ${esc(g.numero||'—')}</h4><b>UF ${Number(g.monto_uf||0).toLocaleString('es-CL')}</b></div><div data-guarantee-clock="${i}" data-guarantee-today="${today}">${v1520GuaranteeClockHtml(g)}</div><dl class="v1520-dl"><dt>Banco</dt><dd>${esc(g.banco||'—')}</dd><dt>Emisión</dt><dd>${v1520Date(g.fecha_emision)}</dd><dt>Vencimiento</dt><dd>${v1520Date(g.fecha_vencimiento)}</dd><dt>Estado</dt><dd>${esc(g.estado||'—')}</dd><dt>Beneficiario</dt><dd>${esc(g.beneficiario||'—')}</dd><dt>Contrato</dt><dd>${esc(g.contrato_numero||'—')}</dd><dt>Tipo de garantía</dt><dd>${esc(g.tipo||'—')}</dd><dt>Observación</dt><dd>${esc(g.observacion||'—')}</dd></dl>${v1520GuaranteeProofHtml(g)}</section>`).join('')||'<div class="empty">Sin garantías registradas.</div>'}`;
+  c.querySelectorAll('[data-guarantee-proof-open]').forEach(b=>b.addEventListener('click',()=>v1520OpenGuaranteeProof(b.dataset.guaranteeProofOpen)));
+  c.querySelectorAll('[data-guarantee-proof-download]').forEach(b=>b.addEventListener('click',()=>v1520DownloadGuaranteeProof(b.dataset.guaranteeProofDownload,b)));
   if(!window.__stainherGuaranteeClock){window.__stainherGuaranteeClock=setInterval(v1520GuaranteeClocksRefresh,60000);document.addEventListener('visibilitychange',v1520GuaranteeClocksRefresh)}
 };
 
