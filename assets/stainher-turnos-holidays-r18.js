@@ -160,7 +160,7 @@
     if(shiftQuery.error)throw shiftQuery.error;
     const shiftMap=new Map((shiftQuery.data||[]).map(x=>[`${x.user_id}|${x.fecha}`,String(x.turno_base||'')]));
     const autoEvents=[];
-    for(const row of r.rows||[]){
+    for(const row of (r.rows||[]).filter(row=>window.v1520TurnOwnDetail(row.uid))){
       row.eventos=Array.isArray(row.eventos)?row.eventos:[];
       let autoHours=0;
       for(const holiday of holidays){

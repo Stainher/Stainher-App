@@ -145,7 +145,7 @@
     const out=[];
     for(const sh of shifts){
       const date=String(sh?.fecha||''),uid=String(sh?.user_id||''),base=String(sh?.turno_base||'');
-      if(!uid||!holidays.has(date)||!['A','C'].includes(base))continue;
+      if(!uid||!window.v1520TurnOwnDetail(uid)||!holidays.has(date)||!['A','C'].includes(base))continue;
       if(sh?.estado_publicacion&&String(sh.estado_publicacion)!=='publicado')continue;
       const onDay=realEvents.filter(ev=>String(ev.user_id)===uid&&eventCovers(ev,date));
       if(onDay.some(ev=>String(ev.tipo)==='feriado'))continue;
@@ -160,7 +160,7 @@
     }
     return out;
   }
-  function visibleEvents(data){return [...(Array.isArray(data?.events)?data.events:[]),...derivedHolidayEvents(data)]}
+  function visibleEvents(data){return [...(Array.isArray(data?.events)?data.events.filter(window.v1520TurnEventVisible):[]),...derivedHolidayEvents(data)]}
 
   function mountR32Style(){
     if(document.getElementById('stainher-turnos-gloss-events-r32-style'))return;
@@ -215,7 +215,7 @@
   function eventBadge(ev){
     const c=code(ev?.tipo),qty=Number(ev?.cantidad||0),isHours=['hora_extra','feriado'].includes(String(ev?.tipo||''));
     const suffix=isHours&&qty?` ${Number.isInteger(qty)?qty:qty.toFixed(1)}h`:'';
-    const detail=[label(ev?.tipo),ev?.motivo||ev?.observacion||'',isHours&&qty?`${qty} horas`:'' ].filter(Boolean).join(' · ');
+    const detail=[label(ev?.tipo),window.v1520TurnOwnDetail(ev?.user_id)?ev?.motivo||ev?.observacion||'':'',isHours&&qty?`${qty} horas`:'' ].filter(Boolean).join(' · ');
     return `<span class="r18-event-code ${codeClass(c)}" title="${esc(detail)}">${esc(c+suffix)}</span>`;
   }
 
@@ -306,7 +306,7 @@
     const published=new Set((data.shifts||[]).filter(sh=>!sh.estado_publicacion||String(sh.estado_publicacion)==='publicado').map(sh=>`${sh.user_id}|${sh.fecha}`));
     const allowDrafts=canSeeDrafts();
     const existing=new Set((data.events||[]).map(ev=>String(ev.id||`${ev.user_id}|${ev.tipo}|${ev.fecha_inicio}|${ev.created_at||''}`)));
-    const extra=rows.filter(ev=>ids.has(String(ev.user_id))&&(allowDrafts||published.has(`${ev.user_id}|${ev.fecha_inicio}`))).filter(ev=>{
+    const extra=rows.filter(ev=>window.v1520TurnEventVisible(ev)&&ids.has(String(ev.user_id))&&(allowDrafts||published.has(`${ev.user_id}|${ev.fecha_inicio}`))).filter(ev=>{
       const key=String(ev.id||`${ev.user_id}|${ev.tipo}|${ev.fecha_inicio}|${ev.created_at||''}`);if(existing.has(key))return false;existing.add(key);return true;
     });
     if(extra.length)data.events=[...(data.events||[]),...extra];

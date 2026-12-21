@@ -286,11 +286,17 @@
     const m = Number(window.state?.turnMonthV1512 || new Date().getMonth()+1);
     const range = typeof window.v1512TurnMonthRange === 'function' ? window.v1512TurnMonthRange(y,m) : {start:`${y}-${String(m).padStart(2,'0')}-01`,end:`${y}-${String(m).padStart(2,'0')}-31`};
     const view=window.state?.v1520TurnData;
+    const personal=window.v1520TurnIsTechnical(),personalUid=window.v1520TurnDetailUid();
+    if(personal&&!personalUid)throw new Error('Selecciona un técnico para generar su informe personal.');
+    const supervisorPreview=window.state?.v15PreviewRole==='supervisor';
+    const previewTeam=supervisorPreview?new Set((view?.allPeople||[]).map(p=>String(p.user_id||'')).filter(Boolean)):null;
+    const mayInclude=uid=>window.v1520TurnOwnDetail(uid)&&(!previewTeam||previewTeam.has(String(uid||'')));
+    const scoped=query=>personal?query.eq('user_id',personalUid):query;
     const historical=view?.selection&&view.range.start===range.start?view:null;
     const [eq,pq,sq,rq,dq] = await Promise.all([
-      window.sb.from('turnos_novedades_v15').select('*').lte('fecha_inicio',range.end).gte('fecha_fin',range.start).order('fecha_inicio',{ascending:true}),
+      scoped(window.sb.from('turnos_novedades_v15').select('*').lte('fecha_inicio',range.end).gte('fecha_fin',range.start)).order('fecha_inicio',{ascending:true}),
       window.sb.from('perfiles').select('id,nombre,rol'),
-      window.sb.from('turnos_malla_v1512').select('user_id,fecha,turno_base').gte('fecha',range.start).lte('fecha',range.end).order('fecha',{ascending:true}),
+      scoped(window.sb.from('turnos_malla_v1512').select('user_id,fecha,turno_base').gte('fecha',range.start).lte('fecha',range.end)).order('fecha',{ascending:true}),
       window.sb.from('solicitudes_v15').select('id,estado,tipo'),
       window.sb.from('dotacion_contrato').select('user_id,fecha_desvinculacion,motivo_desvinculacion').not('fecha_desvinculacion','is',null)
     ]);
@@ -306,11 +312,12 @@
       .filter(request => request.tipo === 'vacaciones' && request.estado === 'aprobada')
       .map(request => String(request.id)));
     const reportEvents = (historical?.events || eq.data || []).filter(event => {
-      if (!beforeDeparture(event.user_id,event.fecha_inicio)) return false;
+      if (!mayInclude(event.user_id)||!beforeDeparture(event.user_id,event.fecha_inicio)) return false;
       if (event.tipo !== 'vacaciones' || !event.solicitud_id) return true;
       return activeVacationRequests.has(String(event.solicitud_id));
     });
     const names = new Map((pq.data || []).map(x => [String(x.id), x.nombre || x.id]));
+    for(const person of view?.allPeople||view?.people||[])if(person.user_id&&person.nombre)names.set(String(person.user_id),person.nombre);
     const groups = new Map();
     const ensure = uid => {
       const key = String(uid || '');
@@ -318,7 +325,8 @@
       return groups.get(key);
     };
 
-    for(const person of historical?.people||[])ensure(person.user_id);
+    if(personal)ensure(personalUid);
+    for(const person of historical?.people||[])if(mayInclude(person.user_id))ensure(person.user_id);
     reportEvents.forEach(ev => {
       const g = ensure(ev.user_id);
       const dates = eachDateClipped(String(ev.fecha_inicio || ''),String(ev.fecha_fin || ev.fecha_inicio || ''),range.start,range.end).filter(date=>beforeDeparture(ev.user_id,date));
@@ -339,9 +347,9 @@
       else g.otros += 1;
       g.eventos.push(ev);
     });
-    (historical?.shifts||sq.data||[]).filter(shift=>beforeDeparture(shift.user_id,shift.fecha)).forEach(shift=>ensure(shift.user_id).turnos.set(String(shift.fecha),String(shift.turno_base||'')));
+    (historical?.shifts||sq.data||[]).filter(shift=>mayInclude(shift.user_id)&&beforeDeparture(shift.user_id,shift.fecha)).forEach(shift=>ensure(shift.user_id).turnos.set(String(shift.fecha),String(shift.turno_base||'')));
 
-    const rows = [...groups.values()].map(g=>({
+    const rows = [...groups.values()].filter(g=>mayInclude(g.uid)).map(g=>({
       uid:g.uid,nombre:g.nombre,fechaDesvinculacion:departures.get(g.uid)?.fecha_desvinculacion,motivoDesvinculacion:leaveLabel(g.uid),encDentro:g.encDentro.size,encFuera:g.encFuera,suspendido:g.suspendido.size,diasAdicionales:g.diasAdicionales.size,he:g.he,hf:g.hf,vacaciones:g.vacaciones.size,licencias:g.licencias.size,faltas:g.faltas.size,otros:g.otros,
       eventos:g.eventos.sort((a,b)=>String(a.fecha_inicio).localeCompare(String(b.fecha_inicio))),turnos:g.turnos
     })).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
@@ -365,7 +373,8 @@
 
   function reportRows(r){
     const uid=String(window.state?.v1524TurnReportUser||'');
-    return uid?r.rows.filter(row=>row.uid===uid):r.rows;
+    const rows=r.rows.filter(row=>window.v1520TurnOwnDetail(row.uid));
+    return uid?rows.filter(row=>row.uid===uid):rows;
   }
   function departureOn(row,date){return row.fechaDesvinculacion&&date>=row.fechaDesvinculacion?row.motivoDesvinculacion:''}
   function eventCodesOn(row,date){
@@ -409,6 +418,7 @@
     return out;
   }
   window.v1524FilterTurnReport=function(uid=''){
+    if(window.v1520TurnIsTechnical())uid=window.v1520TurnDetailUid();
     window.state.v1524TurnReportUser=String(uid||'');
     document.querySelectorAll('[data-v1524-report-user]').forEach(node=>node.hidden=!!uid&&node.dataset.v1524ReportUser!==uid);
     const r=window.state?.v1516TurnReport,total=r?rowsTotal(reportRows(r)):null,foot=document.querySelector('#v1524ReportSummaryTable tfoot');
@@ -425,8 +435,8 @@
       const summaryRows = r.rows.map(x=>`<tr data-v1524-report-user="${escHtml(x.uid)}"><td>${escHtml(x.nombre)}</td><td>${x.encDentro}</td><td>${x.encFuera}</td><td>${x.suspendido}</td><td>${x.diasAdicionales}</td><td>${x.he.toFixed(1)} h</td><td>${x.hf.toFixed(1)} h</td><td>${x.vacaciones}</td><td>${x.licencias}</td><td>${x.faltas}</td><td>${x.otros}</td></tr>`).join('') || '<tr><td colspan="11" class="empty">Sin eventos registrados para el período.</td></tr>';
       const detail = r.rows.map(g=>`<section class="v1524-detail-group" data-v1524-report-user="${escHtml(g.uid)}"><h4>${escHtml(g.nombre)} · ${g.eventos.length} evento(s)</h4><div class="v1524-detail-scroll"><table class="v1524-detail-table"><thead><tr><th>Fecha</th><th>Turno base</th><th>Evento</th><th>Cantidad</th><th>Horario</th><th>Detalle / motivo</th></tr></thead><tbody>${g.eventos.map(ev=>`<tr><td>${escHtml(dateRangeLabel(ev))}</td><td>${escHtml(ev.turno_base || '—')}</td><td>${escHtml(labelFor(ev.tipo))}</td><td>${escHtml(qtyLabel(ev))}</td><td>${escHtml(hoursLabel(ev))}</td><td>${escHtml(ev.motivo || ev.observacion || 'Sin detalle')}</td></tr>`).join('')}</tbody></table></div></section>`).join('') || '<div class="empty">Sin detalle de eventos.</div>';
       const monthName = window.MONTHS_ES?.[r.m-1] || String(r.m);
-      document.getElementById('modalRoot').innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(1240px,100%);max-height:92vh;overflow:auto"><div class="row-between"><div><h3>Informe mensual · Turnos y Novedades</h3><div class="muted">${escHtml(monthName)} ${r.y}</div></div><button class="btn" onclick="closeModal()">Cerrar</button></div><label class="v1524-report-user-filter">Colaborador<select class="field" onchange="v1524FilterTurnReport(this.value)"><option value="">Todos los colaboradores</option>${r.rows.map(row=>`<option value="${escHtml(row.uid)}">${escHtml(row.nombre)}</option>`).join('')}</select></label><h4>Glosa</h4>${reportLegendHtml()}<h4>Resumen calendario</h4><div id="v1524ReportCalendars" class="v1524-report-calendars"></div><h4>Resumen de eventos por colaborador</h4><div class="muted">El resumen muestra únicamente cantidades por tipo de evento. El detalle se presenta agrupado por colaborador.</div><div class="v1524-report-summary"><table id="v1524ReportSummaryTable"><thead><tr><th>Colaborador</th><th>Enc. dentro turno</th><th>Enc. fuera turno</th><th>Suspendido encierro</th><th>Días adicionales</th><th>Horas extra</th><th>Horas feriado</th><th>Vacaciones</th><th>Lic. médica</th><th>Falta / ausencia</th><th>Otros</th></tr></thead><tbody>${summaryRows}</tbody><tfoot></tfoot></table></div><h4 style="margin-top:18px">Listado de eventos con detalle</h4><div class="v1524-detail-groups">${detail}</div><div class="actions" style="margin-top:18px"><button class="btn" onclick="v1516ExportTurnReportExcel()">Exportar Excel</button><button class="btn primary" onclick="v1516ExportTurnReportPdf()">Generar PDF</button></div></div></div>`;
-      window.state.v1524TurnReportUser='';window.v1524FilterTurnReport('');
+      document.getElementById('modalRoot').innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(1240px,100%);max-height:92vh;overflow:auto"><div class="row-between"><div><h3>Informe mensual · Turnos y Novedades</h3><div class="muted">${escHtml(monthName)} ${r.y}</div></div><button class="btn" onclick="closeModal()">Cerrar</button></div>${window.v1520TurnIsTechnical()?'<div class="muted">Informe personal · solo tus registros</div>':`<label class="v1524-report-user-filter">Colaborador<select class="field" onchange="v1524FilterTurnReport(this.value)"><option value="">Todos los colaboradores</option>${r.rows.map(row=>`<option value="${escHtml(row.uid)}">${escHtml(row.nombre)}</option>`).join('')}</select></label>`}<h4>Glosa</h4>${reportLegendHtml()}<h4>Resumen calendario</h4><div id="v1524ReportCalendars" class="v1524-report-calendars"></div><h4>Resumen de eventos por colaborador</h4><div class="muted">El resumen muestra únicamente cantidades por tipo de evento. El detalle se presenta agrupado por colaborador.</div><div class="v1524-report-summary"><table id="v1524ReportSummaryTable"><thead><tr><th>Colaborador</th><th>Enc. dentro turno</th><th>Enc. fuera turno</th><th>Suspendido encierro</th><th>Días adicionales</th><th>Horas extra</th><th>Horas feriado</th><th>Vacaciones</th><th>Lic. médica</th><th>Falta / ausencia</th><th>Otros</th></tr></thead><tbody>${summaryRows}</tbody><tfoot></tfoot></table></div><h4 style="margin-top:18px">Listado de eventos con detalle</h4><div class="v1524-detail-groups">${detail}</div><div class="actions" style="margin-top:18px"><button class="btn" onclick="v1516ExportTurnReportExcel()">Exportar Excel</button><button class="btn primary" onclick="v1516ExportTurnReportPdf()">Generar PDF</button></div></div></div>`;
+      window.v1524FilterTurnReport(window.v1520TurnIsTechnical()?window.v1520TurnDetailUid():'');
     } catch (err) { window.toast?.(err.message || String(err),'error'); }
   };
 

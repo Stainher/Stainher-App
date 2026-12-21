@@ -184,7 +184,7 @@
     return {scheduled:scheduled.length,available,absent:scheduled.filter(p=>blocked.has(String(p.user_id))).length,pct:scheduled.length?Math.min(100,available/scheduled.length*100):100};
   }
 
-  function eventBadges(events){return (events||[]).slice(0,3).map(ev=>`<span class="r18-event-code" title="${esc(label(ev.tipo))}${ev.motivo?' · '+esc(ev.motivo):''}">${esc(code(ev.tipo))}</span>`).join('')}
+  function eventBadges(events){return (events||[]).slice(0,3).map(ev=>`<span class="r18-event-code" title="${esc(label(ev.tipo))}${window.v1520TurnOwnDetail(ev.user_id)&&ev.motivo?' · '+esc(ev.motivo):''}">${esc(code(ev.tipo))}</span>`).join('')}
 
   function matrixHtml(d,idx,y,m,edit){
     const groups=[['Personal técnico y supervisores',[]],['Personal administrativo',[]],['Prevención',[]]];
@@ -211,7 +211,7 @@
   }
 
   function eventsHtml(d,idx,edit){
-    const rows=[...(d.events||[])].sort((a,b)=>String(b.fecha_inicio||'').localeCompare(String(a.fecha_inicio||'')));
+    const rows=[...(d.events||[])].filter(ev=>window.v1520TurnOwnDetail(ev.user_id)).sort((a,b)=>String(b.fecha_inicio||'').localeCompare(String(a.fecha_inicio||'')));
     return `<div class="r18-events">${rows.map(ev=>{const p=(d.people||[]).find(x=>String(x.user_id)===String(ev.user_id)),creator=idx.profiles.get?.(String(ev.created_by))||'—';return `<article class="r18-event-row"><div><b>${esc(fmtDate(ev.fecha_inicio))}</b><small>${ev.fecha_fin&&ev.fecha_fin!==ev.fecha_inicio?'al '+esc(fmtDate(ev.fecha_fin)):''}</small></div><div><b>${esc(p?.nombre||'Usuario')}</b><small>${esc(p?.cargo||'')}</small></div><div><span class="r18-event-code">${esc(code(ev.tipo))}</span> ${esc(label(ev.tipo))}</div><div><b>${Number(ev.cantidad||0)} ${esc(ev.unidad||'')}</b><small>${esc(creator)}</small></div><div>${esc(ev.observacion||ev.motivo||'Sin detalle')}</div>${edit?`<div class="actions"><button class="btn" data-r18-edit-event="${esc(ev.id)}">Editar</button><button class="btn danger-btn" data-r18-delete-event="${esc(ev.id)}">Eliminar</button></div>`:'<div></div>'}</article>`}).join('')||'<div class="empty">Sin eventos registrados en el período.</div>'}</div>`;
   }
 
@@ -248,7 +248,8 @@
     try{
       if(typeof window.v1520LoadTurnData!=='function')throw new Error('No está disponible la capa de datos de Turnos.');
       const loadStart=performance.now();
-      const [d]=await Promise.all([window.v1520LoadTurnData(),loadHpNavigation()]);
+      const [loaded]=await Promise.all([window.v1520LoadTurnData(),loadHpNavigation()]);
+      const d={...loaded,events:(loaded.events||[]).filter(window.v1520TurnEventVisible)};
       if(token!==seq)return;
       const loadMs=Math.round(performance.now()-loadStart);window.state.v1520TurnData=d;window.state.v1512TurnData=d;
       const y=Number(window.state.turnYearV1512),m=Number(window.state.turnMonthV1512),idx=makeIndexes(d,y,m),edit=canEdit()&&!d.selection;
