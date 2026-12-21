@@ -8,6 +8,12 @@
   if (window.__STAINHER_TURNOS_V1524__) return;
   window.__STAINHER_TURNOS_V1524__ = true;
 
+  // R435: conserva privacidad también al ejecutar el módulo de forma aislada.
+  const technical=()=>window.v1520TurnIsTechnical?.()??String(window.v11Role?.()||window.state?.v15PreviewRole||window.state?.profile?.rol||'').toLowerCase()==='tecnico';
+  const detailUid=()=>window.v1520TurnDetailUid?.()??String((window.state?.v15PreviewRole?window.state?.v15PreviewUser?.id:window.state?.session?.user?.id)||'');
+  const ownDetail=uid=>window.v1520TurnOwnDetail?.(uid)??(!technical()||!!detailUid()&&String(uid||'')===detailUid());
+  const eventVisible=ev=>window.v1520TurnEventVisible?.(ev)??(ownDetail(ev?.user_id)||(!['hora_extra','feriado'].includes(String(ev?.tipo||''))&&!/^horas?\b/i.test(String(ev?.unidad||''))));
+
   const LABELS = {
     encierro_planificado: 'Encierro dentro de turno',
     encierro_no_planificado: 'Encierro fuera de turno',
@@ -286,11 +292,11 @@
     const m = Number(window.state?.turnMonthV1512 || new Date().getMonth()+1);
     const range = typeof window.v1512TurnMonthRange === 'function' ? window.v1512TurnMonthRange(y,m) : {start:`${y}-${String(m).padStart(2,'0')}-01`,end:`${y}-${String(m).padStart(2,'0')}-31`};
     const view=window.state?.v1520TurnData;
-    const personal=window.v1520TurnIsTechnical(),personalUid=window.v1520TurnDetailUid();
+    const personal=technical(),personalUid=detailUid();
     if(personal&&!personalUid)throw new Error('Selecciona un técnico para generar su informe personal.');
     const supervisorPreview=window.state?.v15PreviewRole==='supervisor';
     const previewTeam=supervisorPreview?new Set((view?.allPeople||[]).map(p=>String(p.user_id||'')).filter(Boolean)):null;
-    const mayInclude=uid=>window.v1520TurnOwnDetail(uid)&&(!previewTeam||previewTeam.has(String(uid||'')));
+    const mayInclude=uid=>ownDetail(uid)&&(!previewTeam||previewTeam.has(String(uid||'')));
     const scoped=query=>personal?query.eq('user_id',personalUid):query;
     const historical=view?.selection&&view.range.start===range.start?view:null;
     const [eq,pq,sq,rq,dq] = await Promise.all([
@@ -373,7 +379,7 @@
 
   function reportRows(r){
     const uid=String(window.state?.v1524TurnReportUser||'');
-    const rows=r.rows.filter(row=>window.v1520TurnOwnDetail(row.uid));
+    const rows=r.rows.filter(row=>ownDetail(row.uid));
     return uid?rows.filter(row=>row.uid===uid):rows;
   }
   function departureOn(row,date){return row.fechaDesvinculacion&&date>=row.fechaDesvinculacion?row.motivoDesvinculacion:''}
@@ -418,7 +424,7 @@
     return out;
   }
   window.v1524FilterTurnReport=function(uid=''){
-    if(window.v1520TurnIsTechnical())uid=window.v1520TurnDetailUid();
+    if(technical())uid=detailUid();
     window.state.v1524TurnReportUser=String(uid||'');
     document.querySelectorAll('[data-v1524-report-user]').forEach(node=>node.hidden=!!uid&&node.dataset.v1524ReportUser!==uid);
     const r=window.state?.v1516TurnReport,total=r?rowsTotal(reportRows(r)):null,foot=document.querySelector('#v1524ReportSummaryTable tfoot');
@@ -435,8 +441,8 @@
       const summaryRows = r.rows.map(x=>`<tr data-v1524-report-user="${escHtml(x.uid)}"><td>${escHtml(x.nombre)}</td><td>${x.encDentro}</td><td>${x.encFuera}</td><td>${x.suspendido}</td><td>${x.diasAdicionales}</td><td>${x.he.toFixed(1)} h</td><td>${x.hf.toFixed(1)} h</td><td>${x.vacaciones}</td><td>${x.licencias}</td><td>${x.faltas}</td><td>${x.otros}</td></tr>`).join('') || '<tr><td colspan="11" class="empty">Sin eventos registrados para el período.</td></tr>';
       const detail = r.rows.map(g=>`<section class="v1524-detail-group" data-v1524-report-user="${escHtml(g.uid)}"><h4>${escHtml(g.nombre)} · ${g.eventos.length} evento(s)</h4><div class="v1524-detail-scroll"><table class="v1524-detail-table"><thead><tr><th>Fecha</th><th>Turno base</th><th>Evento</th><th>Cantidad</th><th>Horario</th><th>Detalle / motivo</th></tr></thead><tbody>${g.eventos.map(ev=>`<tr><td>${escHtml(dateRangeLabel(ev))}</td><td>${escHtml(ev.turno_base || '—')}</td><td>${escHtml(labelFor(ev.tipo))}</td><td>${escHtml(qtyLabel(ev))}</td><td>${escHtml(hoursLabel(ev))}</td><td>${escHtml(ev.motivo || ev.observacion || 'Sin detalle')}</td></tr>`).join('')}</tbody></table></div></section>`).join('') || '<div class="empty">Sin detalle de eventos.</div>';
       const monthName = window.MONTHS_ES?.[r.m-1] || String(r.m);
-      document.getElementById('modalRoot').innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(1240px,100%);max-height:92vh;overflow:auto"><div class="row-between"><div><h3>Informe mensual · Turnos y Novedades</h3><div class="muted">${escHtml(monthName)} ${r.y}</div></div><button class="btn" onclick="closeModal()">Cerrar</button></div>${window.v1520TurnIsTechnical()?'<div class="muted">Informe personal · solo tus registros</div>':`<label class="v1524-report-user-filter">Colaborador<select class="field" onchange="v1524FilterTurnReport(this.value)"><option value="">Todos los colaboradores</option>${r.rows.map(row=>`<option value="${escHtml(row.uid)}">${escHtml(row.nombre)}</option>`).join('')}</select></label>`}<h4>Glosa</h4>${reportLegendHtml()}<h4>Resumen calendario</h4><div id="v1524ReportCalendars" class="v1524-report-calendars"></div><h4>Resumen de eventos por colaborador</h4><div class="muted">El resumen muestra únicamente cantidades por tipo de evento. El detalle se presenta agrupado por colaborador.</div><div class="v1524-report-summary"><table id="v1524ReportSummaryTable"><thead><tr><th>Colaborador</th><th>Enc. dentro turno</th><th>Enc. fuera turno</th><th>Suspendido encierro</th><th>Días adicionales</th><th>Horas extra</th><th>Horas feriado</th><th>Vacaciones</th><th>Lic. médica</th><th>Falta / ausencia</th><th>Otros</th></tr></thead><tbody>${summaryRows}</tbody><tfoot></tfoot></table></div><h4 style="margin-top:18px">Listado de eventos con detalle</h4><div class="v1524-detail-groups">${detail}</div><div class="actions" style="margin-top:18px"><button class="btn" onclick="v1516ExportTurnReportExcel()">Exportar Excel</button><button class="btn primary" onclick="v1516ExportTurnReportPdf()">Generar PDF</button></div></div></div>`;
-      window.v1524FilterTurnReport(window.v1520TurnIsTechnical()?window.v1520TurnDetailUid():'');
+      document.getElementById('modalRoot').innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(1240px,100%);max-height:92vh;overflow:auto"><div class="row-between"><div><h3>Informe mensual · Turnos y Novedades</h3><div class="muted">${escHtml(monthName)} ${r.y}</div></div><button class="btn" onclick="closeModal()">Cerrar</button></div>${technical()?'<div class="muted">Informe personal · solo tus registros</div>':`<label class="v1524-report-user-filter">Colaborador<select class="field" onchange="v1524FilterTurnReport(this.value)"><option value="">Todos los colaboradores</option>${r.rows.map(row=>`<option value="${escHtml(row.uid)}">${escHtml(row.nombre)}</option>`).join('')}</select></label>`}<h4>Glosa</h4>${reportLegendHtml()}<h4>Resumen calendario</h4><div id="v1524ReportCalendars" class="v1524-report-calendars"></div><h4>Resumen de eventos por colaborador</h4><div class="muted">El resumen muestra únicamente cantidades por tipo de evento. El detalle se presenta agrupado por colaborador.</div><div class="v1524-report-summary"><table id="v1524ReportSummaryTable"><thead><tr><th>Colaborador</th><th>Enc. dentro turno</th><th>Enc. fuera turno</th><th>Suspendido encierro</th><th>Días adicionales</th><th>Horas extra</th><th>Horas feriado</th><th>Vacaciones</th><th>Lic. médica</th><th>Falta / ausencia</th><th>Otros</th></tr></thead><tbody>${summaryRows}</tbody><tfoot></tfoot></table></div><h4 style="margin-top:18px">Listado de eventos con detalle</h4><div class="v1524-detail-groups">${detail}</div><div class="actions" style="margin-top:18px"><button class="btn" onclick="v1516ExportTurnReportExcel()">Exportar Excel</button><button class="btn primary" onclick="v1516ExportTurnReportPdf()">Generar PDF</button></div></div></div>`;
+      window.v1524FilterTurnReport(technical()?detailUid():'');
     } catch (err) { window.toast?.(err.message || String(err),'error'); }
   };
 

@@ -7,6 +7,12 @@
   if(window.__STAINHER_TURNOS_DIRECT_R18__)return;
   window.__STAINHER_TURNOS_DIRECT_R18__=true;
 
+  // R435: conserva privacidad también al ejecutar el módulo de forma aislada.
+  const technical=()=>window.v1520TurnIsTechnical?.()??String(window.v11Role?.()||window.state?.v15PreviewRole||window.state?.profile?.rol||'').toLowerCase()==='tecnico';
+  const detailUid=()=>window.v1520TurnDetailUid?.()??String((window.state?.v15PreviewRole?window.state?.v15PreviewUser?.id:window.state?.session?.user?.id)||'');
+  const ownDetail=uid=>window.v1520TurnOwnDetail?.(uid)??(!technical()||!!detailUid()&&String(uid||'')===detailUid());
+  const eventVisible=ev=>window.v1520TurnEventVisible?.(ev)??(ownDetail(ev?.user_id)||(!['hora_extra','feriado'].includes(String(ev?.tipo||''))&&!/^horas?\b/i.test(String(ev?.unidad||''))));
+
   const BUILD='20260909-r29-calendar-groups';
   const ABSENCE=new Set(['vacaciones','licencia_medica','falta','ausencia','permiso','permiso_ausencia','suspendido_encierro']);
   const LABELS={encierro_planificado:'Encierro dentro de turno',encierro_no_planificado:'Encierro fuera de turno',suspendido_encierro:'Suspendido por encierro',dia_adicional:'Día adicional',hora_extra:'Horas extra',feriado:'Horas feriado',vacaciones:'Vacaciones',licencia_medica:'Licencia médica',permiso:'Permiso / ausencia',falta:'Falta / ausencia',capacitacion:'Capacitación',otro:'Otra novedad',encierro:'Encierro'};
@@ -184,7 +190,7 @@
     return {scheduled:scheduled.length,available,absent:scheduled.filter(p=>blocked.has(String(p.user_id))).length,pct:scheduled.length?Math.min(100,available/scheduled.length*100):100};
   }
 
-  function eventBadges(events){return (events||[]).slice(0,3).map(ev=>`<span class="r18-event-code" title="${esc(label(ev.tipo))}${window.v1520TurnOwnDetail(ev.user_id)&&ev.motivo?' · '+esc(ev.motivo):''}">${esc(code(ev.tipo))}</span>`).join('')}
+  function eventBadges(events){return (events||[]).slice(0,3).map(ev=>`<span class="r18-event-code" title="${esc(label(ev.tipo))}${ownDetail(ev.user_id)&&ev.motivo?' · '+esc(ev.motivo):''}">${esc(code(ev.tipo))}</span>`).join('')}
 
   function matrixHtml(d,idx,y,m,edit){
     const groups=[['Personal técnico y supervisores',[]],['Personal administrativo',[]],['Prevención',[]]];
@@ -211,7 +217,7 @@
   }
 
   function eventsHtml(d,idx,edit){
-    const rows=[...(d.events||[])].filter(ev=>window.v1520TurnOwnDetail(ev.user_id)).sort((a,b)=>String(b.fecha_inicio||'').localeCompare(String(a.fecha_inicio||'')));
+    const rows=[...(d.events||[])].filter(ev=>ownDetail(ev.user_id)).sort((a,b)=>String(b.fecha_inicio||'').localeCompare(String(a.fecha_inicio||'')));
     return `<div class="r18-events">${rows.map(ev=>{const p=(d.people||[]).find(x=>String(x.user_id)===String(ev.user_id)),creator=idx.profiles.get?.(String(ev.created_by))||'—';return `<article class="r18-event-row"><div><b>${esc(fmtDate(ev.fecha_inicio))}</b><small>${ev.fecha_fin&&ev.fecha_fin!==ev.fecha_inicio?'al '+esc(fmtDate(ev.fecha_fin)):''}</small></div><div><b>${esc(p?.nombre||'Usuario')}</b><small>${esc(p?.cargo||'')}</small></div><div><span class="r18-event-code">${esc(code(ev.tipo))}</span> ${esc(label(ev.tipo))}</div><div><b>${Number(ev.cantidad||0)} ${esc(ev.unidad||'')}</b><small>${esc(creator)}</small></div><div>${esc(ev.observacion||ev.motivo||'Sin detalle')}</div>${edit?`<div class="actions"><button class="btn" data-r18-edit-event="${esc(ev.id)}">Editar</button><button class="btn danger-btn" data-r18-delete-event="${esc(ev.id)}">Eliminar</button></div>`:'<div></div>'}</article>`}).join('')||'<div class="empty">Sin eventos registrados en el período.</div>'}</div>`;
   }
 
@@ -249,7 +255,7 @@
       if(typeof window.v1520LoadTurnData!=='function')throw new Error('No está disponible la capa de datos de Turnos.');
       const loadStart=performance.now();
       const [loaded]=await Promise.all([window.v1520LoadTurnData(),loadHpNavigation()]);
-      const d={...loaded,events:(loaded.events||[]).filter(window.v1520TurnEventVisible)};
+      const d={...loaded,events:(loaded.events||[]).filter(eventVisible)};
       if(token!==seq)return;
       const loadMs=Math.round(performance.now()-loadStart);window.state.v1520TurnData=d;window.state.v1512TurnData=d;
       const y=Number(window.state.turnYearV1512),m=Number(window.state.turnMonthV1512),idx=makeIndexes(d,y,m),edit=canEdit()&&!d.selection;

@@ -12,6 +12,12 @@
   if(window.__STAINHER_HOLIDAY_HOURS_R18__)return;
   window.__STAINHER_HOLIDAY_HOURS_R18__=true;
 
+  // R435: conserva privacidad también al ejecutar el módulo de forma aislada.
+  const technical=()=>window.v1520TurnIsTechnical?.()??String(window.v11Role?.()||window.state?.v15PreviewRole||window.state?.profile?.rol||'').toLowerCase()==='tecnico';
+  const detailUid=()=>window.v1520TurnDetailUid?.()??String((window.state?.v15PreviewRole?window.state?.v15PreviewUser?.id:window.state?.session?.user?.id)||'');
+  const ownDetail=uid=>window.v1520TurnOwnDetail?.(uid)??(!technical()||!!detailUid()&&String(uid||'')===detailUid());
+  const eventVisible=ev=>window.v1520TurnEventVisible?.(ev)??(ownDetail(ev?.user_id)||(!['hora_extra','feriado'].includes(String(ev?.tipo||''))&&!/^horas?\b/i.test(String(ev?.unidad||''))));
+
   const BUILD='20260904-r18-auto-holiday-hours';
   const holidayCache=new Map();
   let observer=null,decorateQueued=false;
@@ -160,7 +166,7 @@
     if(shiftQuery.error)throw shiftQuery.error;
     const shiftMap=new Map((shiftQuery.data||[]).map(x=>[`${x.user_id}|${x.fecha}`,String(x.turno_base||'')]));
     const autoEvents=[];
-    for(const row of (r.rows||[]).filter(row=>window.v1520TurnOwnDetail(row.uid))){
+    for(const row of (r.rows||[]).filter(row=>ownDetail(row.uid))){
       row.eventos=Array.isArray(row.eventos)?row.eventos:[];
       let autoHours=0;
       for(const holiday of holidays){

@@ -1,8 +1,8 @@
 {
   "app": "Stainher App",
   "version": "V15.24",
-  "revision": "R434",
-  "build": "20261221-r434-privacidad-turnos",
+  "revision": "R435",
+  "build": "20261221-r435-privacidad-turnos",
   "path": "./",
   "publishedAt": "2026-12-21",
   "operationalStatus": {
