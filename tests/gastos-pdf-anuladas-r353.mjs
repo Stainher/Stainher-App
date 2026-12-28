@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const ui=fs.readFileSync('assets/stainher-v1524-gastos-r342.js','utf8');
 new Function(ui);
-const pdf=ui.slice(ui.indexOf('async function report(){'),ui.indexOf('function install(){'));
+const pdf=ui.slice(ui.indexOf('async function report(button){'),ui.indexOf('function install(){'));
 const grouping=ui.slice(ui.indexOf('async function periodTransfers'),ui.indexOf('function nextMonth'));
 assert.match(grouping,/\.eq\('anulada',false\)\.in\('id',ids\.slice/);
 assert.match(grouping,/if\(expense\.anulado\|\|!expense\.transferencia_id\)continue/);
