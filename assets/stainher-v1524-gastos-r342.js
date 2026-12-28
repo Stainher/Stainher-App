@@ -135,7 +135,7 @@ previousBalance=balance;
 if(a.error)throw a.error;rows=a.data||[];
 if(subtab==='reembolsos'){
  transfers=await periodTransfers(rows);
- unpaidRows=rows.filter(r=>!r.anulado&&!r.transferencia_id&&Number(r.reembolso_personal_monto||0)===0);
+ unpaidRows=rows.filter(r=>!r.anulado&&pendingAmount(r)>0&&(!Number(r.reembolso_personal_monto)||Object.keys(r.abonos_r436||{}).length));
  if(!unpaidRows.some(x=>personKey(x)===transferPerson))transferPerson=unpaidRows[0]?personKey(unpaidRows[0]):'';
 }
 if(!people.length){const p=await window.sb.from('perfiles').select('id,nombre').eq('activo',true).order('nombre');if(!p.error)people=p.data||[]}
@@ -145,11 +145,14 @@ async function periodTransfers(expenses){
  const byTransfer=new Map();
  for(const expense of expenses){
   if(expense.anulado||!expense.transferencia_id)continue;
-  const id=expense.transferencia_id;
+  const payments=Object.entries(expense.abonos_r436||{});
+  if(!payments.length)payments.push([expense.transferencia_id,expense.reembolso_personal_monto]);
+  for(const [id,amount] of payments){
   if(!byTransfer.has(id))byTransfer.set(id,{documents:[],periodTotal:0});
   const group=byTransfer.get(id);
   group.documents.push(expense.numero_documento||expense.detalle);
-  group.periodTotal+=Number(expense.reembolso_personal_monto||0);
+  group.periodTotal+=Number(amount||0);
+  }
  }
  const ids=[...byTransfer.keys()],result=[];
  for(let offset=0;offset<ids.length;offset+=100){
@@ -203,7 +206,7 @@ function transferStatus(row){
   if(isManager())return '<button type="button" class="r342-refund-status r420-transferred" data-r342="reopen-legacy" data-id="'+esc(row.id)+'" aria-label="Transferido, regularizar reembolso histórico">Transferido</button>';
   return '<span class="r342-refund-status r420-transferred">Transferido</span>';
  }
- return Number(row.reembolso_personal_monto)>0?'<span class="r342-refund-status r342-refund-pending"><span>Parcial<br>'+money(row.reembolso_personal_monto)+'</span></span>':'<span class="r342-refund-status r342-refund-pending">Pendiente</span>';
+ return Number(row.reembolso_personal_monto)>0?'<span class="r342-refund-status r342-refund-pending"><span>Parcial · '+money(row.reembolso_personal_monto)+'<br>Saldo '+money(pendingAmount(row))+'</span></span>':'<span class="r342-refund-status r342-refund-pending">Pendiente</span>';
 }
 function header(){
 const t=totals();return `<div class="r342-toolbar"><div class="r349-toolbar-intro"><h3>Gastos Operacionales</h3><div class="r342-note">Contrato 4600029879 · Los reembolsos no duplican el gasto.</div></div><label class="r349-period-label">Mes ${r345MonthSelector()}</label>${isManager()?'<button type="button" class="btn primary" data-r342="new">+ Registrar gasto</button>':''}<button type="button" class="btn" data-r342="pdf">Generar informe PDF</button></div>
@@ -298,8 +301,8 @@ function transferMarkup(){
  const persons=[...new Map(unpaidRows.map(r=>[personKey(r),r.realizado_por_nombre])).entries()];
  const candidates=unpaidRows.filter(r=>personKey(r)===transferPerson);
  const selector=persons.map(([id,name])=>'<option value="'+esc(id)+'" '+(id===transferPerson?'selected':'')+'>'+esc(name)+'</option>').join('');
- const items=candidates.map(r=>'<label class="r348-item"><input type="checkbox" data-r348-check name="gastos" value="'+esc(r.id)+'"><span>'+esc(r.fecha)+' · '+esc(r.tipo_documento)+' '+esc(r.numero_documento)+'<small>'+esc(r.detalle)+'</small></span><b>'+money(r.monto)+'</b></label>').join('');
- const form=isManager()?'<form id="r348-transfer-form"><div class="r348-fields"><label>Trabajador<select class="field" id="r348-person">'+selector+'</select></label><label>Fecha de transferencia'+r345DateField('fecha_transferencia',new Date().toISOString().slice(0,10))+'</label><label>Transferido por<input class="field" name="pagado_por" value="Cristian Lagos" required></label></div><div class="r348-list">'+(items||'<div class="r342-note">No existen documentos pendientes.</div>')+'</div><label class="r420-proof">Comprobante de transferencia (opcional · PDF o imagen · máximo 10 MB)<input type="file" name="transfer_proof" accept="'+PROOF_TYPES.join(',')+'"></label><div class="r348-total"><b>Total de transferencia: <span id="r348-total">$0</span></b><button type="submit" class="btn primary">Registrar transferencia</button></div></form>':'';
+ const items=candidates.map(r=>'<label class="r348-item"><input type="checkbox" data-r348-check name="gastos" value="'+esc(r.id)+'"><span>'+esc(r.fecha)+' · '+esc(r.tipo_documento)+' '+esc(r.numero_documento)+'<small>'+esc(r.detalle)+'</small></span><b>'+money(pendingAmount(r))+'</b></label>').join('');
+ const form=isManager()?'<form id="r348-transfer-form"><div class="r348-fields"><label>Trabajador<select class="field" id="r348-person">'+selector+'</select></label><label>Fecha de transferencia'+r345DateField('fecha_transferencia',new Date().toISOString().slice(0,10))+'</label><label>Transferido por<input class="field" name="pagado_por" value="Cristian Lagos" required></label></div><div class="r348-list">'+(items||'<div class="r342-note">No existen documentos pendientes.</div>')+'</div><label class="r420-proof">Comprobante de transferencia (opcional · PDF o imagen · máximo 10 MB)<input type="file" name="transfer_proof" accept="'+PROOF_TYPES.join(',')+'"></label><div class="r348-total"><b>Saldo seleccionado: <span id="r348-total">$0</span></b><label>Monto transferido (CLP)<input class="field" name="importe" type="number" min="1" step="1" inputmode="numeric" required></label><b aria-live="polite">Saldo restante: <span id="r436-balance">—</span></b><button type="submit" class="btn primary">Registrar transferencia</button></div></form>':'';
  const historyRows=transfers.map(t=>{
   const id=esc(t.id);
   const documents=t.documents.map(esc).join(', ');
@@ -309,13 +312,22 @@ function transferMarkup(){
   const cancel=isManager()?'<button class="btn" type="button" data-r342="cancel-transfer" data-id="'+id+'">Eliminar transferencia</button>':'—';
   return '<tr data-r420-transfer="'+id+'"><td data-r342-label="Fecha de transferencia">'+esc(t.fecha)+'</td><td data-r342-label="Trabajador">'+esc(t.realizado_por_nombre)+'</td><td data-r342-label="Transferido por">'+esc(t.pagado_por)+'</td><td data-r342-label="Boletas y facturas del mes">'+documents+'</td><td data-r342-label="Devuelto por gastos del mes">'+money(t.periodTotal)+'</td><td data-r342-label="Comprobante">'+proof+'</td><td data-r342-label="Acciones">'+cancel+'</td></tr>';
  }).join('');
- return '<section class="r348-panel"><h3>Transferencias agrupadas</h3><p class="r342-note">Seleccione las boletas o facturas del mes del gasto. El historial muestra el importe devuelto por los documentos de ese mes. Un comprobante puede respaldar varias boletas o facturas.</p>'+form+'<h3>Historial de transferencias</h3><div class="r342-table-wrap"><table class="r342-table"><thead><tr><th>Fecha de transferencia</th><th>Trabajador</th><th>Transferido por</th><th>Boletas y facturas del mes</th><th>Devuelto por gastos del mes</th><th>Comprobante</th><th>Acciones</th></tr></thead><tbody>'+(historyRows||'<tr><td colspan="7">Sin transferencias registradas.</td></tr>')+'</tbody></table></div></section>';
+ return '<section class="r348-panel"><h3>Transferencias agrupadas</h3><p class="r342-note">Seleccione las boletas o facturas del mes. Puede ingresar un monto menor al saldo seleccionado. Se abonará primero al documento más antiguo. El historial muestra el importe devuelto por los documentos de ese mes. Un comprobante puede respaldar varias boletas o facturas.</p>'+form+'<h3>Historial de transferencias</h3><div class="r342-table-wrap"><table class="r342-table"><thead><tr><th>Fecha de transferencia</th><th>Trabajador</th><th>Transferido por</th><th>Boletas y facturas del mes</th><th>Devuelto por gastos del mes</th><th>Comprobante</th><th>Acciones</th></tr></thead><tbody>'+(historyRows||'<tr><td colspan="7">Sin transferencias registradas.</td></tr>')+'</tbody></table></div></section>';
 }
-function transferTotal(){
+function transferTotal(reset=false){
  const el=document.getElementById('r348-total'),form=document.getElementById('r348-transfer-form');
  if(!form||!el)return;
  const ids=new Set([...form.querySelectorAll('[data-r348-check]:checked')].map(x=>x.value));
- el.textContent=money(unpaidRows.filter(r=>ids.has(r.id)).reduce((sum,r)=>sum+Number(r.monto),0));
+ const selected=unpaidRows.filter(r=>ids.has(r.id));
+ const total=selected.reduce((sum,r)=>sum+pendingAmount(r),0);
+ el.textContent=money(total);
+ const input=form.elements.importe;
+ input.max=String(total);
+ if(reset&&input.dataset.manual!=='yes')input.value=total||'';
+ const amount=input.valueAsNumber;
+ const valid=Number.isSafeInteger(amount)&&amount>0&&amount<=total;
+ form.querySelector('#r436-balance').textContent=valid?money(total-amount):'—';
+ return {amount,total,valid,partial:amount<total||selected.some(r=>Number(r.reembolso_personal_monto)>0)};
 }
 async function withTransferProof(file,commit){
  if(!file?.size||file.size>10485760||!PROOF_TYPES.includes(file.type))throw Error('Seleccione un PDF o una imagen de hasta 10 MB.');
@@ -353,18 +365,24 @@ async function submitTransfer(e){
  const form=e.currentTarget,ids=[...form.querySelectorAll('[data-r348-check]:checked')].map(x=>x.value);
  const date=form.querySelector('[name="fecha_transferencia"]')?.value,payer=String(form.querySelector('[name="pagado_por"]')?.value||'').trim();
  if(!ids.length||!date||!payer)return window.toast?.('Seleccione boletas, fecha y quien transfirió.','error');
+ const {amount,total,valid,partial}=transferTotal();
+ if(!valid)return window.toast?.('Ingrese un monto positivo que no supere el saldo seleccionado.','error');
  const button=form.querySelector('[type="submit"]');
  if(button.disabled)return;
  button.disabled=true;
  try{
   const args={p_gastos:ids,p_fecha:date,p_pagado_por:payer};
   const file=form.querySelector('[name="transfer_proof"]')?.files?.[0];
-  if(file)await withTransferProof(file,path=>window.sb.rpc('registrar_transferencia_gastos_r420',{...args,p_archivo:path}));
+  if(partial){
+   const register=path=>window.sb.rpc('registrar_abono_r436',{...args,p_monto:amount,p_saldo:total,p_archivo:path});
+   if(file)await withTransferProof(file,register);
+   else{const q=await register(null);if(q.error)throw q.error}
+  }else if(file)await withTransferProof(file,path=>window.sb.rpc('registrar_transferencia_gastos_r420',{...args,p_archivo:path}));
   else{
    const q=await window.sb.rpc('registrar_transferencia_gastos_r348',args);
    if(q.error)throw q.error;
   }
-  window.toast?.('Transferencia registrada con el total de los documentos.','success');
+  window.toast?.('Transferencia registrada por '+money(amount)+'. Saldo seleccionado restante: '+money(total-amount),'success');
   await render();
  }catch(error){window.toast?.(error.message,'error');button.disabled=false}
 }
@@ -374,7 +392,8 @@ if(window.state?.contractTab!==TAB||!isVisible())return;
 const host=document.getElementById('contractContent');if(!host||loading)return;
 loading=true;host.innerHTML='<div class="empty">Cargando gastos…</div>';style();decorate();
 try{await load();host.innerHTML=header()+'<div id="r342-body">'+(editing?form(editing===true?{}:editing):subtab==='reembolsos'?transferMarkup():history())+'</div>';
-host.onclick=action;host.onchange=e=>{if(e.target.id==='r348-person'){transferPerson=e.target.value;const body=host.querySelector('#r342-body');body.innerHTML=transferMarkup();const tf=body.querySelector('#r348-transfer-form');if(tf)tf.onsubmit=submitTransfer;return}if(e.target.matches('[data-r348-check]')){transferTotal();return}if(e.target.id==='r345-period-month'||e.target.id==='r345-period-year'){period=host.querySelector('#r345-period-year').value+'-'+host.querySelector('#r345-period-month').value;editing=null;render()}};
+host.oninput=e=>{if(e.target.name==='importe'){e.target.dataset.manual=e.target.value?'yes':'';transferTotal()}};
+host.onclick=action;host.onchange=e=>{if(e.target.id==='r348-person'){transferPerson=e.target.value;const body=host.querySelector('#r342-body');body.innerHTML=transferMarkup();const tf=body.querySelector('#r348-transfer-form');if(tf)tf.onsubmit=submitTransfer;return}if(e.target.matches('[data-r348-check]')){transferTotal(true);return}if(e.target.id==='r345-period-month'||e.target.id==='r345-period-year'){period=host.querySelector('#r345-period-year').value+'-'+host.querySelector('#r345-period-month').value;editing=null;render()}};
 const formElement=host.querySelector('#r342-form');if(formElement)formElement.onsubmit=save;const tf=host.querySelector('#r348-transfer-form');if(tf)tf.onsubmit=submitTransfer;
 }catch(e){host.innerHTML='<div class="r342-error">No se pudieron cargar los gastos: '+esc(e.message)+'</div>'}finally{loading=false}
 }
@@ -435,7 +454,7 @@ if(cmd==='view-transfer-proof'){
  if(q.error)return window.toast?.(q.error.message,'error');
  window.open(q.data.signedUrl,'_blank','noopener,noreferrer');return;
 }
-if(cmd==='cancel-transfer'&&isManager()){const t=transfers.find(x=>x.id===id);if(!t||t.anulada)return;const reason=prompt('Motivo de anulación de transferencia:');if(reason===null)return;if(reason.trim().length<5)return window.toast?.('Ingrese un motivo válido.','error');if(!confirm('¿Anular la transferencia completa y liberar todas sus boletas, incluidas las de otros meses?'))return;const out=await window.sb.rpc('anular_transferencia_gastos_r352',{p_transferencia:id,p_motivo:reason.trim()});if(out.error)return window.toast?.(out.error.message,'error');window.toast?.('Transferencia anulada y boletas liberadas.','success');await render();return}
+if(cmd==='cancel-transfer'&&isManager()){const t=transfers.find(x=>x.id===id);if(!t||t.anulada)return;const reason=prompt('Motivo de anulación de transferencia:');if(reason===null)return;if(reason.trim().length<5)return window.toast?.('Ingrese un motivo válido.','error');if(!confirm('¿Anular esta transferencia? Se conservarán los demás abonos.'))return;const out=await window.sb.rpc('anular_transferencia_gastos_r352',{p_transferencia:id,p_motivo:reason.trim()});if(out.error)return window.toast?.(out.error.message,'error');window.toast?.('Transferencia anulada y saldos actualizados.','success');await render();return}
 if(cmd==='file'&&r?.comprobante_path){const q=await window.sb.storage.from(BUCKET).createSignedUrl(r.comprobante_path,60);if(q.error)return window.toast?.(q.error.message,'error');window.open(q.data.signedUrl,'_blank','noopener')}
 if(cmd==='void'&&r&&isManager()){if(r.transferencia_id)return window.toast?.('El gasto está vinculado a una transferencia y no puede anularse.','error');const reason=prompt('Motivo de anulación (el historial se conserva):');if(!reason?.trim())return;const q=await window.sb.from(TABLE).update({anulado:true,motivo_anulacion:reason.trim()}).eq('id',r.id);if(q.error)return window.toast?.(q.error.message,'error');render()}
 if(cmd==='pdf')await report(b);

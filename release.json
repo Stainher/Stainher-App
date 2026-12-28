@@ -1,10 +1,10 @@
 {
   "app": "Stainher App",
   "version": "V15.24",
-  "revision": "R435",
-  "build": "20261221-r435-privacidad-turnos",
+  "revision": "R436",
+  "build": "20261228-r436-abonos",
   "path": "./",
-  "publishedAt": "2026-12-21",
+  "publishedAt": "2026-12-28",
   "operationalStatus": {
     "status": "base funcional confirmada",
     "confirmedBy": "Ismael Gálvez",
