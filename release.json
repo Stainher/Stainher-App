@@ -1,10 +1,10 @@
 {
   "app": "Stainher App",
   "version": "V15.24",
-  "revision": "R436",
-  "build": "20261228-r436-abonos",
+  "revision": "R437",
+  "build": "20261229-r437-solicitudes",
   "path": "./",
-  "publishedAt": "2026-12-28",
+  "publishedAt": "2026-12-29",
   "operationalStatus": {
     "status": "base funcional confirmada",
     "confirmedBy": "Ismael Gálvez",
