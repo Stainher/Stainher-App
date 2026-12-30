@@ -58,7 +58,15 @@
       #page-turnos .r18-turn-toolbar{display:grid;grid-template-columns:auto minmax(130px,1fr) auto minmax(180px,260px);gap:8px;align-items:end;margin:10px 0}
       #page-turnos .r18-turn-toolbar:has([data-r18-personnel]){grid-template-columns:auto minmax(130px,1fr) auto repeat(2,minmax(150px,240px))}
       @media(max-width:900px){#page-turnos .r18-turn-toolbar:has([data-r18-personnel]){grid-template-columns:44px 1fr 44px}}
-      #page-turnos .r18-turn-toolbar .r18-month{display:flex;align-items:center;justify-content:center;min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);font-weight:800}
+      #page-turnos [data-move438]{background:#e5f2ff!important;color:#075892!important;font:600 12px system-ui;border:1px solid #98c5e9;border-radius:6px;padding:4px 9px;margin-top:4px;cursor:pointer}
+      dialog.move438{width:min(440px,92vw);box-sizing:border-box;border:1px solid var(--line,#aaa);border-radius:16px;padding:22px;color:inherit;background:var(--panel,white)}
+      dialog.move438::backdrop{background:#0d253c88}
+      .move438 form,.move438 label{display:grid;gap:12px;min-width:0}
+      .move438 select{width:100%;min-width:0}
+      .move438 small{line-height:1.5}
+      .move438 h3{margin:0}
+      .move438 [role=alert]{color:#c53d23}
+      html body #page-turnos .r18-turn-toolbar .r18-month{background:linear-gradient(110deg,#114572,#1975aa)!important;color:white!important;text-transform:capitalize;display:flex;align-items:center;justify-content:center;min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);font-weight:800}
       #page-turnos .r18-turn-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-bottom:10px}
       #page-turnos .r18-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:10px 0}
       #page-turnos .r18-kpi{min-width:0;border:1px solid var(--line);border-radius:11px;padding:11px;background:var(--panel,#0d141c)}
@@ -207,13 +215,13 @@
   function matrixGroupHtml(d,idx,y,m,edit){
     const days=daysIn(y,m);
     const head=Array.from({length:days},(_,i)=>{const day=i+1,date=iso(y,m,day),dt=new Date(date+'T12:00:00');return `<th>${dt.toLocaleDateString('es-CL',{weekday:'short'}).slice(0,2)}<br>${day}</th>`}).join('');
-    const rows=(d.people||[]).map(p=>`<tr><td><b class="r18-person-name">${esc(p.nombre||'')}</b><small class="r18-person-role">${esc(p.cargo||'')}</small></td>${Array.from({length:days},(_,i)=>{const date=iso(y,m,i+1),sh=idx.shifts.get(`${p.user_id}|${date}`),base=String(sh?.turno_base||'—'),events=idx.byUserDate.get(`${p.user_id}|${date}`)||[];return `<td class="r18-turn-cell ${edit?'editable':''}" data-r18-uid="${esc(p.user_id)}" data-r18-date="${date}"><span class="r18-shift ${esc(base)}">${esc(base)}</span>${events.length?`<div class="r18-cell-events">${eventBadges(events)}</div>`:''}</td>`}).join('')}</tr>`).join('');
+    const rows=(d.people||[]).map(p=>`<tr><td><b class="r18-person-name">${esc(p.nombre||'')}</b><small class="r18-person-role">${esc(p.cargo||'')}</small>${moveButton(p,edit)}</td>${Array.from({length:days},(_,i)=>{const date=iso(y,m,i+1),sh=idx.shifts.get(`${p.user_id}|${date}`),base=String(sh?.turno_base||'—'),events=idx.byUserDate.get(`${p.user_id}|${date}`)||[];return `<td class="r18-turn-cell ${edit?'editable':''}" data-r18-uid="${esc(p.user_id)}" data-r18-date="${date}"><span class="r18-shift ${esc(base)}">${esc(base)}</span>${events.length?`<div class="r18-cell-events">${eventBadges(events)}</div>`:''}</td>`}).join('')}</tr>`).join('');
     return `<div class="r18-matrix r18-desktop"><table><thead><tr><th>Colaborador</th>${head}</tr></thead><tbody>${rows||'<tr><td colspan="32">Sin personas en la malla.</td></tr>'}</tbody></table></div>${mobileHtml(d,idx,y,m,edit)}`;
   }
 
   function mobileHtml(d,idx,y,m,edit){
     const days=daysIn(y,m);
-    return `<div class="r18-mobile">${(d.people||[]).map(p=>`<article class="r18-mobile-person"><b class="r18-person-name">${esc(p.nombre||'')}</b><small class="r18-person-role">${esc(p.cargo||'')}</small><div class="r18-mobile-days">${Array.from({length:days},(_,i)=>{const date=iso(y,m,i+1),weekday=new Intl.DateTimeFormat('es-CL',{weekday:'short'}).format(new Date(date+'T12:00:00')).replace('.','').replace(/^./,letter=>letter.toUpperCase()),sh=idx.shifts.get(`${p.user_id}|${date}`),base=String(sh?.turno_base||'—'),events=idx.byUserDate.get(`${p.user_id}|${date}`)||[];return `<div class="r18-mobile-day ${edit?'editable':''}" data-r18-uid="${esc(p.user_id)}" data-r18-date="${date}"><span class="r18-mobile-date"><small class="r18-mobile-weekday">${esc(weekday)}</small><b>${i+1}</b></span><span class="r18-shift ${esc(base)}">${esc(base)}</span>${events.length?`<div class="r18-cell-events">${eventBadges(events)}</div>`:''}</div>`}).join('')}</div></article>`).join('')||'<div class="empty">Sin personas en la malla.</div>'}</div>`;
+    return `<div class="r18-mobile">${(d.people||[]).map(p=>`<article class="r18-mobile-person"><b class="r18-person-name">${esc(p.nombre||'')}</b><small class="r18-person-role">${esc(p.cargo||'')}</small>${moveButton(p,edit)}<div class="r18-mobile-days">${Array.from({length:days},(_,i)=>{const date=iso(y,m,i+1),weekday=new Intl.DateTimeFormat('es-CL',{weekday:'short'}).format(new Date(date+'T12:00:00')).replace('.','').replace(/^./,letter=>letter.toUpperCase()),sh=idx.shifts.get(`${p.user_id}|${date}`),base=String(sh?.turno_base||'—'),events=idx.byUserDate.get(`${p.user_id}|${date}`)||[];return `<div class="r18-mobile-day ${edit?'editable':''}" data-r18-uid="${esc(p.user_id)}" data-r18-date="${date}"><span class="r18-mobile-date"><small class="r18-mobile-weekday">${esc(weekday)}</small><b>${i+1}</b></span><span class="r18-shift ${esc(base)}">${esc(base)}</span>${events.length?`<div class="r18-cell-events">${eventBadges(events)}</div>`:''}</div>`}).join('')}</div></article>`).join('')||'<div class="empty">Sin personas en la malla.</div>'}</div>`;
   }
 
   function eventsHtml(d,idx,edit){
@@ -221,7 +229,79 @@
     return `<div class="r18-events">${rows.map(ev=>{const p=(d.people||[]).find(x=>String(x.user_id)===String(ev.user_id)),creator=idx.profiles.get?.(String(ev.created_by))||'—';return `<article class="r18-event-row"><div><b>${esc(fmtDate(ev.fecha_inicio))}</b><small>${ev.fecha_fin&&ev.fecha_fin!==ev.fecha_inicio?'al '+esc(fmtDate(ev.fecha_fin)):''}</small></div><div><b>${esc(p?.nombre||'Usuario')}</b><small>${esc(p?.cargo||'')}</small></div><div><span class="r18-event-code">${esc(code(ev.tipo))}</span> ${esc(label(ev.tipo))}</div><div><b>${Number(ev.cantidad||0)} ${esc(ev.unidad||'')}</b><small>${esc(creator)}</small></div><div>${esc(ev.observacion||ev.motivo||'Sin detalle')}</div>${edit?`<div class="actions"><button class="btn" data-r18-edit-event="${esc(ev.id)}">Editar</button><button class="btn danger-btn" data-r18-delete-event="${esc(ev.id)}">Eliminar</button></div>`:'<div></div>'}</article>`}).join('')||'<div class="empty">Sin eventos registrados en el período.</div>'}</div>`;
   }
 
+  const canMove=()=>window.v11Role?.()==='administrador' && !window.state.v15PreviewRole &&
+    !window.state.v15PreviewUser && window.v1520CanEdit?.('dotacion');
+  const isLead=p=>/supervisor/i.test(p.cargo||'');
+  function moveButton(p,edit){
+    return edit&&canMove()?`<button type="button" data-move438="${esc(p.user_id)}" aria-label="Mover a ${esc(p.nombre)}">↕ Mover</button>`:'';
+  }
+
+  function openMove(d,uid){
+    if(!canMove()||d.selection)return;
+    const active=d.allPeople.filter(p=>p.user_id&&p.estado==='activo'&&p.aplica_turnos);
+    const person=active.find(p=>p.user_id===uid);
+    if(!person)return;
+    const rows=active.filter(p=>p.area===person.area).sort((a,b)=>
+      (a.orden??Infinity)-(b.orden??Infinity)||a.user_id.localeCompare(b.user_id));
+    const others=rows.filter(p=>p!==person);
+    const leads=active.filter(isLead);
+    const dialog=document.createElement('dialog');
+    dialog.className='move438';
+    dialog.setAttribute('aria-label','Mover colaborador');
+    dialog.innerHTML=`<form>
+      <h3>Mover colaborador</h3><strong>${esc(person.nombre)}</strong>
+      ${isLead(person)?'<small>El supervisor mantiene su equipo.</small>':`<label>Supervisor / grupo
+        <select name="lead" class="field"><option value="">Sin grupo</option>
+        ${leads.map(p=>`<option value="${esc(p.user_id)}">${esc(p.nombre)}</option>`).join('')}
+        </select></label>`}
+      <label>Posición en el área
+        <select name="position" class="field"><option value="1">1 · Al inicio</option>
+        ${others.map((p,i)=>`<option value="${i+2}">${i+2} · Después de ${esc(p.nombre)}</option>`).join('')}
+        </select></label>
+      <small>El cambio se guarda en Dotación para todos los meses. El supervisor define el grupo visible. Los turnos y las novedades se conservan.</small>
+      <div role="alert"></div><div class="actions"><button type="button" class="btn">Cancelar</button>
+      <button class="btn primary" type="submit">Guardar cambios</button></div></form>`;
+    document.body.append(dialog);
+    const form=dialog.querySelector('form'),{lead,position}=form.elements;
+    position.value=String(rows.indexOf(person)+1);
+    if(lead){
+      if(person.supervisor_user_id&&!leads.some(p=>p.user_id===person.supervisor_user_id))
+        lead.add(new Option(person.supervisor_nombre||'Supervisor actual',person.supervisor_user_id));
+      lead.value=person.supervisor_user_id||'';
+      lead.onchange=()=>{
+        const i=others.findLastIndex(p=>lead.value&&(p.user_id===lead.value||p.supervisor_user_id===lead.value));
+        position.value=String(i<0?rows.indexOf(person)+1:i+2);
+      };
+    }
+    dialog.onclose=()=>dialog.remove();
+    form.querySelector('button').onclick=()=>dialog.close();
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if(!canMove()||form.ariaBusy==='true')return;
+      const old=person.supervisor_user_id||null, next=lead?(lead.value||null):old;
+      const args={p_usuario:uid,p_posicion:Number(position.value),p_supervisor:next,p_anterior:old,p_filas:rows.map(p=>p.user_id)};
+      form.ariaBusy='true';
+      dialog.oncancel=e=>e.preventDefault();
+      for(const el of form.elements)el.disabled=true;
+      try{
+        const {error}=await window.sb.rpc('mover_dotacion_r438',args);
+        if(error)throw error;
+        dialog.close();
+        if(old!==next)window.state.turnGroupV1512='';
+        await directRender();
+        window.toast?.('Dotación actualizada.','ok');
+      }catch(error){
+        form.ariaBusy='false';
+        dialog.oncancel=null;
+        for(const el of form.elements)el.disabled=false;
+        dialog.querySelector('[role=alert]').textContent=error.message||'No se pudo guardar.';
+      }
+    };
+    dialog.showModal();
+  }
+
   function bind(page,d,edit){
+    page.querySelectorAll('[data-move438]').forEach(btn=>btn.onclick=()=>openMove(d,btn.dataset.move438));
     page.querySelectorAll('[data-r18-uid][data-r18-date]').forEach(cell=>cell.addEventListener('click',()=>{if(edit)window.v1520OpenShiftCell?.(cell.dataset.r18Uid,cell.dataset.r18Date)}));
     page.querySelector('[data-r18-prev]')?.addEventListener('click',()=>step(-1));
     page.querySelector('[data-r18-next]')?.addEventListener('click',()=>step(1));

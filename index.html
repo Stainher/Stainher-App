@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-stainher-revision="R437" data-stainher-native-staffing>
+<html lang="es" data-stainher-revision="R438" data-stainher-native-staffing>
 <head>
   <base href="./assets/">
   <link rel="manifest" href="../manifest.webmanifest" />
@@ -64,12 +64,12 @@
     }
   </style>
   <!-- Stainher App V15.24 r19 · revisión modular 02-09-2026 · Desarrollado por Ismael Gálvez -->
-  <title>Stainher App V15.24 R437</title>
+  <title>Stainher App V15.24 R438</title>
   <script>
   (() => {
     const revision = document.documentElement.dataset.stainherRevision;
     const version = 'V15.24';
-    const build = '20261229-r437-solicitudes';
+    const build = '20261230-r438-malla';
     window.STAINHER_RELEASE = Object.freeze({version, revision, build});
     window.STAINHER_BUILD = build;
     // Los renderizadores históricos no definen la revisión del documento.
@@ -1264,6 +1264,7 @@ function openUserModal(){
 // =====================================================================
 state.contractTab='resumen';state.contractData={};
 const MONTHS_ES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+window.MONTHS_ES=MONTHS_ES;
 function pad2(n){return String(n).padStart(2,'0')}
 function isoLocal(y,m,d){return `${y}-${pad2(m)}-${pad2(d)}`}
 function edpRange(year,month){
@@ -2037,7 +2038,7 @@ function v95TextDate(d){try{return new Date(String(d).slice(0,10)+'T00:00:00').t
 function installCorporatePdfV95(doc,title,subtitle=''){
   if(doc.__stainherPdfV95)return;doc.__stainherPdfV95=true;
   const pageW=()=>doc.internal.pageSize.getWidth(),pageH=()=>doc.internal.pageSize.getHeight();
-  const drawHeader=()=>{const W=pageW();doc.setFillColor(20,28,36);doc.rect(0,0,W,25,'F');doc.setFillColor(239,91,42);doc.rect(0,25,W,1.4,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('STAINHER ASCENSORES LTDA.',12,9);doc.setFontSize(9.5);doc.text(title||'Informe',12,15);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.text('Contrato 4600029879 · Codelco División Andina',12,20);doc.setTextColor(210,218,226);doc.text(subtitle||CONTRACT_FULL_NAME, W-12,15,{align:'right',maxWidth:W*0.46});};
+  const drawHeader=()=>{const W=pageW();doc.setFillColor(20,28,36);doc.rect(0,0,W,25,'F');doc.setFillColor(239,91,42);doc.rect(0,25,W,1.4,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('STAINHER ASCENSORES LTDA.',12,9);doc.setFontSize(9.5);doc.text(title||'Informe',12,15);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.text('Contrato 4600029879 · Codelco División Andina',12,20);if(/turnos/i.test(title)){doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(9)}else doc.setTextColor(210,218,226);doc.text(subtitle||CONTRACT_FULL_NAME, W-12,15,{align:'right',maxWidth:W*0.46});};
   const drawFooter=(n,total)=>{const W=pageW(),H=pageH();doc.setDrawColor(185,190,196);doc.line(12,H-15,W-12,H-15);doc.setTextColor(90);doc.setFont('helvetica','normal');doc.setFontSize(6.7);doc.text('Stainher Ascensores Ltda. · www.stainher.cl · contacto@stainher.cl · +56 9 7353 0302',12,H-10);doc.text('Documento generado desde Stainher App',12,H-6.5);doc.text(`Página ${n} de ${total}`,W-12,H-6.5,{align:'right'});};
   drawHeader();
   if(doc.autoTable){const raw=doc.autoTable.bind(doc);doc.autoTable=(opts={})=>{const userDid=opts.didDrawPage;const margin=Object.assign({},opts.margin||{}, {top:Math.max(Number(opts.margin?.top||0),31),bottom:Math.max(Number(opts.margin?.bottom||0),20)});return raw(Object.assign({},opts,{margin,didDrawPage:(data)=>{if(data.pageNumber>1)drawHeader();if(userDid)userDid(data);}}));};}
@@ -11099,7 +11100,7 @@ function v1520TurnDetailUid(){return String((state.v15PreviewRole?state.v15Previ
 function v1520TurnOwnDetail(uid){return !v1520TurnIsTechnical()||!!v1520TurnDetailUid()&&String(uid||'')===v1520TurnDetailUid()}
 function v1520TurnEventVisible(ev){return v1520TurnOwnDetail(ev?.user_id)||(!['hora_extra','feriado'].includes(String(ev?.tipo||''))&&!/^horas?\b/i.test(String(ev?.unidad||'')))}
 function v1520TurnPreviewGroup(rows){const role=String(v11Role?.()||'');if(!state.v15PreviewRole||!['supervisor','tecnico'].includes(role))return rows;const uid=v1520TurnDetailUid();if(!uid)return [];const self=rows.find(p=>String(p.user_id||'')===uid),sup=role==='supervisor'?uid:String(self?.supervisor_user_id||'');return rows.filter(p=>String(p.user_id||'')===uid||!!sup&&(String(p.user_id||'')===sup||String(p.supervisor_user_id||'')===sup))}
-async function v1520LoadTurnData(){const role=String(v11Role?.()||''),r=v1520TurnRange();let dq;if(['supervisor','tecnico'].includes(role))dq=await sb.rpc('dotacion_grupo_visible_v159');else dq=await sb.from('dotacion_contrato').select('*').order('area').order('orden');if(dq.error)throw dq.error;
+async function v1520LoadTurnData(){const role=String(v11Role?.()||''),r=v1520TurnRange();let dq;if(['supervisor','tecnico'].includes(role))dq=await sb.rpc('dotacion_grupo_visible_v159');else dq=await sb.from('dotacion_contrato').select('*').order('area').order('orden').order('user_id');if(dq.error)throw dq.error;
 const all=v1520TurnPreviewGroup(dq.data||[]),selection=['administrador','gerente'].includes(role)?String(state.turnPersonnelStatus||''):'';
 const inactivePeople=all.filter(x=>x.estado==='inactivo'&&x.user_id&&x.aplica_turnos===true);
 let people=selection?inactivePeople.filter(x=>selection==='inactive'||String(x.user_id)===selection):all.filter(x=>x.estado==='activo'&&x.aplica_turnos===true&&x.user_id);
