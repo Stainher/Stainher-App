@@ -58,7 +58,24 @@
       #page-turnos .r18-turn-toolbar{display:grid;grid-template-columns:auto minmax(130px,1fr) auto minmax(180px,260px);gap:8px;align-items:end;margin:10px 0}
       #page-turnos .r18-turn-toolbar:has([data-r18-personnel]){grid-template-columns:auto minmax(130px,1fr) auto repeat(2,minmax(150px,240px))}
       @media(max-width:900px){#page-turnos .r18-turn-toolbar:has([data-r18-personnel]){grid-template-columns:44px 1fr 44px}}
-      #page-turnos [data-move438]{background:#e5f2ff!important;color:#075892!important;font:600 12px system-ui;border:1px solid #98c5e9;border-radius:6px;padding:4px 9px;margin-top:4px;cursor:pointer}
+      /* El control lateral no participa en el alto de la fila. */
+      html body #page-turnos .r18-matrix:has([data-move438]) tr>th:first-child{
+        width:200px!important;min-width:200px!important
+      }
+      html body #page-turnos .r18-matrix tr>td:first-child:has([data-move438]){
+        padding-right:38px!important;width:200px!important;min-width:200px!important
+      }
+      html body #page-turnos .r18-mobile-person:has([data-move438]){position:relative}
+      html body #page-turnos .r18-mobile-person:has([data-move438])>:is(.r18-person-name,.r18-person-role){padding-right:40px!important}
+      html body #page-turnos :is(.r18-matrix,.r18-mobile-person) button[data-move438]{
+        --move-size:24px;position:absolute!important;right:6px!important;top:50%!important;transform:translateY(-50%)!important;
+        display:grid!important;place-items:center!important;box-sizing:border-box!important;margin:0!important;padding:0!important;
+        width:var(--move-size)!important;min-width:0!important;max-width:var(--move-size)!important;
+        height:var(--move-size)!important;min-height:0!important;max-height:var(--move-size)!important;
+        background:#e5f2ff!important;color:#075892!important;border:1px solid #98c5e9!important;border-radius:6px!important;cursor:pointer
+      }
+      html body #page-turnos .r18-mobile-person button[data-move438]{--move-size:32px;top:8px!important;transform:none!important}
+      html body #page-turnos button[data-move438]:is(:hover,:focus-visible){outline:2px solid #1975aa;outline-offset:1px}
       dialog.move438{width:min(440px,92vw);box-sizing:border-box;border:1px solid var(--line,#aaa);border-radius:16px;padding:22px;color:inherit;background:var(--panel,white)}
       dialog.move438::backdrop{background:#0d253c88}
       .move438 form,.move438 label{display:grid;gap:12px;min-width:0}
@@ -233,7 +250,7 @@
     !window.state.v15PreviewUser && window.v1520CanEdit?.('dotacion');
   const isLead=p=>/supervisor/i.test(p.cargo||'');
   function moveButton(p,edit){
-    return edit&&canMove()?`<button type="button" data-move438="${esc(p.user_id)}" aria-label="Mover a ${esc(p.nombre)}">↕ Mover</button>`:'';
+    return edit&&canMove()?`<button type="button" data-move438="${esc(p.user_id)}" aria-label="Mover a ${esc(p.nombre)}" title="Mover a ${esc(p.nombre)}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v12M4 6l4-4 4 4M4 10l4 4 4-4"/></svg></button>`:'';
   }
 
   function openMove(d,uid){

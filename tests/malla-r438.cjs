@@ -21,7 +21,20 @@ const fs=require('node:fs');
    await page.setViewportSize({width,height:850});
    await page.evaluate(()=>window.renderTurnosV15());
    assert.equal(await page.locator('.r18-month').evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
-   await page.locator('[data-move438="1"]:visible').first().click();
+   const move=page.locator('[data-move438="1"]:visible').first();
+   const bounds=await move.boundingBox();
+   assert.equal(bounds.height,width>900?24:32);
+   assert.equal(bounds.width,bounds.height);
+   if(width>900){
+     const heights=await move.evaluate(button=>{
+       const row=button.closest('tr'), before=row.offsetHeight;
+       button.remove();
+       return [before,row.offsetHeight];
+     });
+     assert.equal(heights[0],heights[1]);
+     await page.evaluate(()=>window.renderTurnosV15());
+   }
+   await move.click();
    await page.selectOption('[name=lead]','2');
    assert.equal(await page.inputValue('[name=position]'),'3');
    await page.click('dialog button[type=submit]');
