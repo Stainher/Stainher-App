@@ -1,8 +1,8 @@
 {
   "app": "Stainher App",
   "version": "V15.24",
-  "revision": "R439",
-  "build": "20261230-r439-mover",
+  "revision": "R440",
+  "build": "20261230-r440-supervisores",
   "path": "./",
   "publishedAt": "2026-12-30",
   "operationalStatus": {

@@ -58,6 +58,17 @@
       #page-turnos .r18-turn-toolbar{display:grid;grid-template-columns:auto minmax(130px,1fr) auto minmax(180px,260px);gap:8px;align-items:end;margin:10px 0}
       #page-turnos .r18-turn-toolbar:has([data-r18-personnel]){grid-template-columns:auto minmax(130px,1fr) auto repeat(2,minmax(150px,240px))}
       @media(max-width:900px){#page-turnos .r18-turn-toolbar:has([data-r18-personnel]){grid-template-columns:44px 1fr 44px}}
+      html body #page-turnos .r18-matrix tr>td[data-r440-supervisor]:first-child,
+      html body #page-turnos .r18-mobile-person[data-r440-supervisor]>.r18-person-name{
+        background:#dcedff!important;color:#103e69!important;box-shadow:inset 4px 0 #1672b8!important
+      }
+      html body #page-turnos .r18-mobile-person[data-r440-supervisor]>.r18-person-name{
+        padding:6px 40px 6px 10px;border-radius:5px
+      }
+      html body #page-turnos .r18-matrix tr>td[data-r440-supervisor]:first-child .r18-person-name,
+      html body #page-turnos .r18-matrix tr>td[data-r440-supervisor]:first-child .r18-person-role{
+        color:#103e69!important;font-weight:700!important
+      }
       /* El control lateral no participa en el alto de la fila. */
       html body #page-turnos .r18-matrix:has([data-move438]) tr>th:first-child{
         width:200px!important;min-width:200px!important
@@ -232,13 +243,13 @@
   function matrixGroupHtml(d,idx,y,m,edit){
     const days=daysIn(y,m);
     const head=Array.from({length:days},(_,i)=>{const day=i+1,date=iso(y,m,day),dt=new Date(date+'T12:00:00');return `<th>${dt.toLocaleDateString('es-CL',{weekday:'short'}).slice(0,2)}<br>${day}</th>`}).join('');
-    const rows=(d.people||[]).map(p=>`<tr><td><b class="r18-person-name">${esc(p.nombre||'')}</b><small class="r18-person-role">${esc(p.cargo||'')}</small>${moveButton(p,edit)}</td>${Array.from({length:days},(_,i)=>{const date=iso(y,m,i+1),sh=idx.shifts.get(`${p.user_id}|${date}`),base=String(sh?.turno_base||'—'),events=idx.byUserDate.get(`${p.user_id}|${date}`)||[];return `<td class="r18-turn-cell ${edit?'editable':''}" data-r18-uid="${esc(p.user_id)}" data-r18-date="${date}"><span class="r18-shift ${esc(base)}">${esc(base)}</span>${events.length?`<div class="r18-cell-events">${eventBadges(events)}</div>`:''}</td>`}).join('')}</tr>`).join('');
+    const rows=(d.people||[]).map(p=>`<tr><td${isLead(p)?' data-r440-supervisor':''}><b class="r18-person-name">${esc(p.nombre||'')}</b><small class="r18-person-role">${esc(p.cargo||'')}</small>${moveButton(p,edit)}</td>${Array.from({length:days},(_,i)=>{const date=iso(y,m,i+1),sh=idx.shifts.get(`${p.user_id}|${date}`),base=String(sh?.turno_base||'—'),events=idx.byUserDate.get(`${p.user_id}|${date}`)||[];return `<td class="r18-turn-cell ${edit?'editable':''}" data-r18-uid="${esc(p.user_id)}" data-r18-date="${date}"><span class="r18-shift ${esc(base)}">${esc(base)}</span>${events.length?`<div class="r18-cell-events">${eventBadges(events)}</div>`:''}</td>`}).join('')}</tr>`).join('');
     return `<div class="r18-matrix r18-desktop"><table><thead><tr><th>Colaborador</th>${head}</tr></thead><tbody>${rows||'<tr><td colspan="32">Sin personas en la malla.</td></tr>'}</tbody></table></div>${mobileHtml(d,idx,y,m,edit)}`;
   }
 
   function mobileHtml(d,idx,y,m,edit){
     const days=daysIn(y,m);
-    return `<div class="r18-mobile">${(d.people||[]).map(p=>`<article class="r18-mobile-person"><b class="r18-person-name">${esc(p.nombre||'')}</b><small class="r18-person-role">${esc(p.cargo||'')}</small>${moveButton(p,edit)}<div class="r18-mobile-days">${Array.from({length:days},(_,i)=>{const date=iso(y,m,i+1),weekday=new Intl.DateTimeFormat('es-CL',{weekday:'short'}).format(new Date(date+'T12:00:00')).replace('.','').replace(/^./,letter=>letter.toUpperCase()),sh=idx.shifts.get(`${p.user_id}|${date}`),base=String(sh?.turno_base||'—'),events=idx.byUserDate.get(`${p.user_id}|${date}`)||[];return `<div class="r18-mobile-day ${edit?'editable':''}" data-r18-uid="${esc(p.user_id)}" data-r18-date="${date}"><span class="r18-mobile-date"><small class="r18-mobile-weekday">${esc(weekday)}</small><b>${i+1}</b></span><span class="r18-shift ${esc(base)}">${esc(base)}</span>${events.length?`<div class="r18-cell-events">${eventBadges(events)}</div>`:''}</div>`}).join('')}</div></article>`).join('')||'<div class="empty">Sin personas en la malla.</div>'}</div>`;
+    return `<div class="r18-mobile">${(d.people||[]).map(p=>`<article class="r18-mobile-person"${isLead(p)?' data-r440-supervisor':''}><b class="r18-person-name">${esc(p.nombre||'')}</b><small class="r18-person-role">${esc(p.cargo||'')}</small>${moveButton(p,edit)}<div class="r18-mobile-days">${Array.from({length:days},(_,i)=>{const date=iso(y,m,i+1),weekday=new Intl.DateTimeFormat('es-CL',{weekday:'short'}).format(new Date(date+'T12:00:00')).replace('.','').replace(/^./,letter=>letter.toUpperCase()),sh=idx.shifts.get(`${p.user_id}|${date}`),base=String(sh?.turno_base||'—'),events=idx.byUserDate.get(`${p.user_id}|${date}`)||[];return `<div class="r18-mobile-day ${edit?'editable':''}" data-r18-uid="${esc(p.user_id)}" data-r18-date="${date}"><span class="r18-mobile-date"><small class="r18-mobile-weekday">${esc(weekday)}</small><b>${i+1}</b></span><span class="r18-shift ${esc(base)}">${esc(base)}</span>${events.length?`<div class="r18-cell-events">${eventBadges(events)}</div>`:''}</div>`}).join('')}</div></article>`).join('')||'<div class="empty">Sin personas en la malla.</div>'}</div>`;
   }
 
   function eventsHtml(d,idx,edit){
