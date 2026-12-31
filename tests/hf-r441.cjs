@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const vm=require('node:vm'),fs=require('node:fs');
 const fecha='2026-12-25',user_id='1';
-const db={perfiles:[{id:user_id,nombre:'Prueba'}],feriados_vacaciones:[{fecha,nombre:'Navidad'}],solicitudes_v15:[],dotacion_contrato:[]};
+const db={perfiles:[{id:user_id,nombre:'Prueba'}],feriados_vacaciones:[{fecha,nombre:'Navidad'}],solicitudes_v15:[],dotacion_contrato:[{user_id,estado:'activo',aplica_turnos:true}]};
 const window={state:{turnYearV1512:2026,turnMonthV1512:12},sb:{from(name){
   return new Proxy({data:db[name],error:null},{get(obj,k,proxy){return k in obj||k==='then'?obj[k]:()=>proxy}});
 }}};
@@ -26,12 +26,15 @@ async function check(turno_base,tipo,hours,estado_publicacion='publicado'){
   await check(shift,null,0,'borrador');
  }
  await check('L',null,0);
- db.dotacion_contrato=[{user_id,fecha_desvinculacion:fecha}];
+ db.dotacion_contrato=[{user_id,estado:'activo',aplica_turnos:true,fecha_desvinculacion:fecha}];
  await check('A','permiso',0);
  assert.equal((await window.v1516TurnMonthlyRows()).rows[0].eventos.length,1);
- db.dotacion_contrato=[{user_id,estado:'inactivo',fecha_desvinculacion:'2026-12-28'},{user_id:'2',estado:'activo'}];
+ db.dotacion_contrato=[{user_id,estado:'inactivo',fecha_desvinculacion:'2026-12-28'},{user_id:'2',estado:'activo',aplica_turnos:true}];
  db.turnos_malla_v1512.push({...db.turnos_malla_v1512[0],user_id:'2'});
  db.turnos_novedades_v15=[{user_id,tipo:'hora_extra',fecha_inicio:fecha,cantidad:3}];
+ // Un perfil sin contrato conserva la malla completa del mes.
+ db.perfiles.push({id:'3',nombre:'Sin contrato'});
+ for(let day=1;day<=31;day++)db.turnos_malla_v1512.push({...db.turnos_malla_v1512[0],user_id:'3',fecha:'2026-12-'+String(day).padStart(2,'0')});
  const active=await window.v1516TurnMonthlyRows();
  assert.deepEqual(Array.from(active.rows,r=>r.uid),['2']);
  assert.equal(active.total.hf,12);

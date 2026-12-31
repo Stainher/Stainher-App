@@ -304,7 +304,8 @@
       window.sb.from('perfiles').select('id,nombre,rol'),
       scoped(window.sb.from('turnos_malla_v1512').select('user_id,fecha,turno_base,estado_publicacion').gte('fecha',range.start).lte('fecha',range.end)).order('fecha',{ascending:true}),
       window.sb.from('solicitudes_v15').select('id,estado,tipo'),
-      window.sb.from('dotacion_contrato').select('user_id,estado,fecha_desvinculacion,motivo_desvinculacion').or('estado.eq.inactivo,fecha_desvinculacion.not.is.null'),
+      ['supervisor','tecnico'].includes(window.v11Role?.())?window.sb.rpc('dotacion_grupo_visible_v159'):
+        window.sb.from('dotacion_contrato').select('user_id,estado,aplica_turnos,fecha_desvinculacion,motivo_desvinculacion'),
       window.sb.from('feriados_vacaciones').select('fecha,nombre').gte('fecha',range.start).lte('fecha',range.end)
     ]);
     if (hq.error) throw hq.error;
@@ -314,10 +315,10 @@
     if (rq.error) throw rq.error;
     if (dq.error) throw dq.error;
     const personnel=dq.data||[];
-    const inactive=new Set(personnel.filter(p=>p.estado==='inactivo').map(p=>String(p.user_id)));
+    const active=new Set(personnel.filter(p=>p.user_id&&p.estado==='activo'&&p.aplica_turnos===true).map(p=>String(p.user_id)));
     const selected=historical?new Set(historical.people.map(p=>String(p.user_id))):null;
     const mayInclude=uid=>ownDetail(uid)&&(!previewTeam||previewTeam.has(String(uid||'')))&&
-      (selected?selected.has(String(uid)):!inactive.has(String(uid)));
+      (selected?selected.has(String(uid)):active.has(String(uid)));
     const departures=new Map(personnel.filter(row=>row.user_id&&row.fecha_desvinculacion).map(row=>[String(row.user_id),row]));
     const beforeDeparture=(uid,date)=>{const departure=departures.get(String(uid));return !departure||date<departure.fecha_desvinculacion};
     const leaveLabel=(uid)=>departures.get(String(uid))?.motivo_desvinculacion||'Desvinculación';
