@@ -1,32 +1,17 @@
 /* Stainher App V15.24 r18 · Feriados automáticos en Turnos e Informe mensual.
  * - Destaca feriados de feriados_vacaciones en la malla.
- * - Calcula HF por solapamiento real del turno con el día feriado:
- *   A del feriado = 12 h (07:00-19:00)
- *   C iniciado el día anterior = 7 h (00:00-07:00)
- *   C iniciado el feriado = 5 h (19:00-00:00)
- *   C antes y después del feriado = 12 h.
- * - No duplica un día que ya tenga un evento HF manual: el registro manual prevalece.
+ * - El informe calcula HF con la misma función de la malla antes de renderizar.
  */
 (function installStainherHolidayHoursR18(){
   'use strict';
   if(window.__STAINHER_HOLIDAY_HOURS_R18__)return;
   window.__STAINHER_HOLIDAY_HOURS_R18__=true;
 
-  // R435: conserva privacidad también al ejecutar el módulo de forma aislada.
-  const technical=()=>window.v1520TurnIsTechnical?.()??String(window.v11Role?.()||window.state?.v15PreviewRole||window.state?.profile?.rol||'').toLowerCase()==='tecnico';
-  const detailUid=()=>window.v1520TurnDetailUid?.()??String((window.state?.v15PreviewRole?window.state?.v15PreviewUser?.id:window.state?.session?.user?.id)||'');
-  const ownDetail=uid=>window.v1520TurnOwnDetail?.(uid)??(!technical()||!!detailUid()&&String(uid||'')===detailUid());
-  const eventVisible=ev=>window.v1520TurnEventVisible?.(ev)??(ownDetail(ev?.user_id)||(!['hora_extra','feriado'].includes(String(ev?.tipo||''))&&!/^horas?\b/i.test(String(ev?.unidad||''))));
-
-  const BUILD='20260904-r18-auto-holiday-hours';
   const holidayCache=new Map();
   let observer=null,decorateQueued=false;
 
-  const esc=value=>String(value==null?'':value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const pad=n=>String(n).padStart(2,'0');
   const iso=(y,m,d)=>`${y}-${pad(m)}-${pad(d)}`;
-  const addDays=(date,delta)=>{const d=new Date(String(date)+'T12:00:00');d.setDate(d.getDate()+delta);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
-  const fmtDate=value=>window.v1520Date?.(value)||window.fmtDateCL?.(value)||String(value||'');
 
   function mountStyle(){
     if(document.getElementById('stainher-turnos-holidays-r18-style'))return;
@@ -125,68 +110,6 @@
     scheduleTurnDecoration();
   }
 
-  function eventCovers(ev,date){
-    const start=String(ev?.fecha_inicio||''),end=String(ev?.fecha_fin||ev?.fecha_inicio||'');
-    return !!start&&start<=date&&end>=date;
-  }
-
-  function holidaySegments(uid,date,shiftMap){
-    const prev=shiftMap.get(`${uid}|${addDays(date,-1)}`)||'',cur=shiftMap.get(`${uid}|${date}`)||'',segments=[];
-    if(prev==='C')segments.push({hours:7,start:'00:00',end:'07:00',turno:'C',detalle:'Turno C iniciado el día anterior'});
-    if(cur==='A')segments.push({hours:12,start:'07:00',end:'19:00',turno:'A',detalle:'Turno A del día feriado'});
-    else if(cur==='C')segments.push({hours:5,start:'19:00',end:'00:00',turno:'C',detalle:'Turno C iniciado el día feriado'});
-    return segments;
-  }
-
-  function syntheticEvent(row,holiday,segment,index){
-    return {
-      id:`r18-auto-hf-${row.uid}-${holiday.fecha}-${index}`,
-      user_id:row.uid,
-      tipo:'feriado',
-      fecha_inicio:holiday.fecha,
-      fecha_fin:holiday.fecha,
-      cantidad:segment.hours,
-      unidad:'horas',
-      turno_base:segment.turno,
-      hora_inicio:segment.start,
-      hora_fin:segment.end,
-      motivo:`${holiday.nombre} · cálculo automático`,
-      observacion:`${segment.detalle} · ${segment.start} a ${segment.end}`,
-      __r18AutoHoliday:true
-    };
-  }
-
-  async function applyAutomaticHours(r){
-    if(!r||r.__r18AutoHolidayApplied)return r;
-    const prevStart=addDays(r.range.start,-1);
-    const [holidays,shiftQuery]=await Promise.all([
-      loadHolidays(r.range.start,r.range.end),
-      window.sb.from('turnos_malla_v1512').select('user_id,fecha,turno_base').gte('fecha',prevStart).lte('fecha',r.range.end)
-    ]);
-    if(shiftQuery.error)throw shiftQuery.error;
-    const shiftMap=new Map((shiftQuery.data||[]).map(x=>[`${x.user_id}|${x.fecha}`,String(x.turno_base||'')]));
-    const autoEvents=[];
-    for(const row of (r.rows||[]).filter(row=>ownDetail(row.uid))){
-      row.eventos=Array.isArray(row.eventos)?row.eventos:[];
-      let autoHours=0;
-      for(const holiday of holidays){
-        if(row.fechaDesvinculacion&&holiday.fecha>=row.fechaDesvinculacion)continue;
-        const manual=row.eventos.some(ev=>ev.tipo==='feriado'&&!ev.__r18AutoHoliday&&eventCovers(ev,holiday.fecha));
-        if(manual)continue;
-        const segments=holidaySegments(String(row.uid),holiday.fecha,shiftMap);
-        segments.forEach((segment,index)=>{
-          autoHours+=segment.hours;
-          const ev=syntheticEvent(row,holiday,segment,index);row.eventos.push(ev);autoEvents.push(ev);
-        });
-      }
-      row.hf=Number(row.hf||0)+autoHours;
-      row.eventos.sort((a,b)=>String(a.fecha_inicio||'').localeCompare(String(b.fecha_inicio||''))||String(a.hora_inicio||'').localeCompare(String(b.hora_inicio||'')));
-    }
-    r.total.hf=(r.rows||[]).reduce((sum,row)=>sum+Number(row.hf||0),0);
-    r.__r18Holidays=holidays;r.__r18AutoHolidayEvents=autoEvents;r.__r18AutoHolidayApplied=true;
-    return r;
-  }
-
   function decorateReportCalendars(r){
     if(!r)return;
     const holidays=new Map((r.__r18Holidays||[]).map(h=>[h.fecha,h.nombre]));
@@ -203,16 +126,8 @@
     const modal=[...document.querySelectorAll('#modalRoot .modal')].find(x=>/Informe mensual/i.test(x.textContent||''));if(!modal)return;
     const table=modal.querySelector('#v1524ReportSummaryTable');
     if(table){
-      const heads=[...table.querySelectorAll('thead th')],hfIndex=heads.findIndex(th=>/Horas feriado/i.test(th.textContent||''));
-      if(hfIndex>=0)table.querySelectorAll('tbody tr[data-v1524-report-user]').forEach(tr=>{const row=(r.rows||[]).find(x=>String(x.uid)===String(tr.dataset.v1524ReportUser));if(row&&tr.children[hfIndex])tr.children[hfIndex].textContent=`${Number(row.hf||0).toFixed(1)} h`});
-      if(!modal.querySelector('.r18-auto-holiday-note'))table.closest('.v1524-report-summary')?.insertAdjacentHTML('beforebegin','<div class="r18-auto-holiday-note"><b>HF automáticas:</b> Turno A = 12 h (07:00–19:00). Turno C suma 7 h si venía trabajando desde la noche anterior (00:00–07:00) y 5 h si inicia turno esa noche (19:00–00:00). Si está en C antes y después del feriado, totaliza 12 h. Un registro HF manual existente para ese día prevalece y evita duplicación.</div>');
+      if(!modal.querySelector('.r18-auto-holiday-note'))table.closest('.v1524-report-summary')?.insertAdjacentHTML('beforebegin','<div class="r18-auto-holiday-note"><b>HF automáticas:</b> Se muestran las HF de la malla publicada. Los turnos A y C suman 12 h salvo permiso, vacaciones, licencia, falta, ausencia o suspensión por encierro. Si hay HF manuales, se respeta el registro.</div>');
     }
-    (r.__r18AutoHolidayEvents||[]).forEach(ev=>{
-      const group=modal.querySelector(`.v1524-detail-group[data-v1524-report-user="${CSS.escape(String(ev.user_id))}"]`),tbody=group?.querySelector('tbody');if(!tbody)return;
-      const tr=document.createElement('tr');tr.className='r18-auto-holiday-row';tr.innerHTML=`<td>${esc(fmtDate(ev.fecha_inicio))}</td><td>${esc(ev.turno_base||'—')}</td><td>Horas feriado · automático</td><td>${Number(ev.cantidad||0).toFixed(1)} h</td><td>${esc(ev.hora_inicio)} a ${esc(ev.hora_fin)}</td><td>${esc(ev.motivo)} · ${esc(ev.observacion)}</td>`;tbody.appendChild(tr);
-    });
-    const selected=String(window.state?.v1524TurnReportUser||'');
-    try{window.v1524FilterTurnReport?.(selected)}catch(_){ }
     decorateReportCalendars(r);
   }
 
@@ -229,8 +144,8 @@
     const wrapped=async function(){
       const out=await current.apply(this,arguments);
       try{
-        const r=window.state?.v1516TurnReport;if(r){await applyAutomaticHours(r);installReportFilterDecorator();patchReportDom(r)}
-      }catch(error){console.error('[r18 HF automático]',error);window.toast?.('El informe se generó, pero no fue posible calcular automáticamente las horas de feriado.','error')}
+        const r=window.state?.v1516TurnReport;if(r){installReportFilterDecorator();patchReportDom(r)}
+      }catch(error){console.error('[r18 HF automático]',error);window.toast?.('El informe se generó, pero no fue posible destacar los feriados.','error')}
       return out;
     };
     wrapped.__r18HolidayHours=true;wrapped.__base=current;window.v1516OpenTurnMonthlyReport=wrapped;

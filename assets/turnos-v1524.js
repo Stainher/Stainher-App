@@ -299,13 +299,15 @@
     const mayInclude=uid=>ownDetail(uid)&&(!previewTeam||previewTeam.has(String(uid||'')));
     const scoped=query=>personal?query.eq('user_id',personalUid):query;
     const historical=view?.selection&&view.range.start===range.start?view:null;
-    const [eq,pq,sq,rq,dq] = await Promise.all([
-      scoped(window.sb.from('turnos_novedades_v15').select('*').lte('fecha_inicio',range.end).gte('fecha_fin',range.start)).order('fecha_inicio',{ascending:true}),
+    const [eq,pq,sq,rq,dq,hq] = await Promise.all([
+      scoped(window.sb.from('turnos_novedades_v15').select('*').lte('fecha_inicio',range.end).or(`fecha_fin.gte.${range.start},and(fecha_fin.is.null,fecha_inicio.gte.${range.start})`)).order('fecha_inicio',{ascending:true}),
       window.sb.from('perfiles').select('id,nombre,rol'),
-      scoped(window.sb.from('turnos_malla_v1512').select('user_id,fecha,turno_base').gte('fecha',range.start).lte('fecha',range.end)).order('fecha',{ascending:true}),
+      scoped(window.sb.from('turnos_malla_v1512').select('user_id,fecha,turno_base,estado_publicacion').gte('fecha',range.start).lte('fecha',range.end)).order('fecha',{ascending:true}),
       window.sb.from('solicitudes_v15').select('id,estado,tipo'),
-      window.sb.from('dotacion_contrato').select('user_id,fecha_desvinculacion,motivo_desvinculacion').not('fecha_desvinculacion','is',null)
+      window.sb.from('dotacion_contrato').select('user_id,fecha_desvinculacion,motivo_desvinculacion').not('fecha_desvinculacion','is',null),
+      window.sb.from('feriados_vacaciones').select('fecha,nombre').gte('fecha',range.start).lte('fecha',range.end)
     ]);
+    if (hq.error) throw hq.error;
     if (eq.error) throw eq.error;
     if (pq.error) throw pq.error;
     if (sq.error) throw sq.error;
@@ -333,7 +335,13 @@
 
     if(personal)ensure(personalUid);
     for(const person of historical?.people||[])if(mayInclude(person.user_id))ensure(person.user_id);
-    reportEvents.forEach(ev => {
+    // R441. La malla y el informe comparten las mismas HF antes de sumar o exportar.
+    const shifts=(historical?.shifts||sq.data||[]).filter(shift=>mayInclude(shift.user_id)&&beforeDeparture(shift.user_id,shift.fecha));
+    const holidays=historical?.holidays||hq.data||[];
+    const derive=window.STAINHER_TURNOS_GLOSS_EVENTS?.derivedHolidayEvents;
+    if(!derive)throw new Error('La malla de turnos aún está cargando. Vuelve a abrir el informe.');
+    const automatic=derive({range,shifts,holidays,events:reportEvents});
+    [...reportEvents,...automatic].forEach(ev => {
       const g = ensure(ev.user_id);
       const dates = eachDateClipped(String(ev.fecha_inicio || ''),String(ev.fecha_fin || ev.fecha_inicio || ''),range.start,range.end).filter(date=>beforeDeparture(ev.user_id,date));
       if (ev.tipo === 'encierro_planificado') dates.forEach(d=>g.encDentro.add(d));
@@ -353,14 +361,14 @@
       else g.otros += 1;
       g.eventos.push(ev);
     });
-    (historical?.shifts||sq.data||[]).filter(shift=>mayInclude(shift.user_id)&&beforeDeparture(shift.user_id,shift.fecha)).forEach(shift=>ensure(shift.user_id).turnos.set(String(shift.fecha),String(shift.turno_base||'')));
+    shifts.forEach(shift=>ensure(shift.user_id).turnos.set(String(shift.fecha),String(shift.turno_base||'')));
 
     const rows = [...groups.values()].filter(g=>mayInclude(g.uid)).map(g=>({
       uid:g.uid,nombre:g.nombre,fechaDesvinculacion:departures.get(g.uid)?.fecha_desvinculacion,motivoDesvinculacion:leaveLabel(g.uid),encDentro:g.encDentro.size,encFuera:g.encFuera,suspendido:g.suspendido.size,diasAdicionales:g.diasAdicionales.size,he:g.he,hf:g.hf,vacaciones:g.vacaciones.size,licencias:g.licencias.size,faltas:g.faltas.size,otros:g.otros,
       eventos:g.eventos.sort((a,b)=>String(a.fecha_inicio).localeCompare(String(b.fecha_inicio))),turnos:g.turnos
     })).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
     const total = rows.reduce((a,r)=>({nombre:'TOTAL GENERAL',encDentro:a.encDentro+r.encDentro,encFuera:a.encFuera+r.encFuera,suspendido:a.suspendido+r.suspendido,diasAdicionales:a.diasAdicionales+r.diasAdicionales,he:a.he+r.he,hf:a.hf+r.hf,vacaciones:a.vacaciones+r.vacaciones,licencias:a.licencias+r.licencias,faltas:a.faltas+r.faltas,otros:a.otros+r.otros}),{encDentro:0,encFuera:0,suspendido:0,diasAdicionales:0,he:0,hf:0,vacaciones:0,licencias:0,faltas:0,otros:0});
-    return {y,m,range,rows,total};
+    return {y,m,range,rows,total,__r18Holidays:holidays};
   }
 
   function qtyLabel(ev){
@@ -439,7 +447,7 @@
       const r = await buildReport();
       window.state.v1516TurnReport = r;
       const summaryRows = r.rows.map(x=>`<tr data-v1524-report-user="${escHtml(x.uid)}"><td>${escHtml(x.nombre)}</td><td>${x.encDentro}</td><td>${x.encFuera}</td><td>${x.suspendido}</td><td>${x.diasAdicionales}</td><td>${x.he.toFixed(1)} h</td><td>${x.hf.toFixed(1)} h</td><td>${x.vacaciones}</td><td>${x.licencias}</td><td>${x.faltas}</td><td>${x.otros}</td></tr>`).join('') || '<tr><td colspan="11" class="empty">Sin eventos registrados para el período.</td></tr>';
-      const detail = r.rows.map(g=>`<section class="v1524-detail-group" data-v1524-report-user="${escHtml(g.uid)}"><h4>${escHtml(g.nombre)} · ${g.eventos.length} evento(s)</h4><div class="v1524-detail-scroll"><table class="v1524-detail-table"><thead><tr><th>Fecha</th><th>Turno base</th><th>Evento</th><th>Cantidad</th><th>Horario</th><th>Detalle / motivo</th></tr></thead><tbody>${g.eventos.map(ev=>`<tr><td>${escHtml(dateRangeLabel(ev))}</td><td>${escHtml(ev.turno_base || '—')}</td><td>${escHtml(labelFor(ev.tipo))}</td><td>${escHtml(qtyLabel(ev))}</td><td>${escHtml(hoursLabel(ev))}</td><td>${escHtml(ev.motivo || ev.observacion || 'Sin detalle')}</td></tr>`).join('')}</tbody></table></div></section>`).join('') || '<div class="empty">Sin detalle de eventos.</div>';
+      const detail = r.rows.map(g=>`<section class="v1524-detail-group" data-v1524-report-user="${escHtml(g.uid)}"><h4>${escHtml(g.nombre)} · ${g.eventos.length} evento(s)</h4><div class="v1524-detail-scroll"><table class="v1524-detail-table"><thead><tr><th>Fecha</th><th>Turno base</th><th>Evento</th><th>Cantidad</th><th>Horario</th><th>Detalle / motivo</th></tr></thead><tbody>${g.eventos.map(ev=>`<tr><td>${escHtml(dateRangeLabel(ev))}</td><td>${escHtml(ev.turno_base || '—')}</td><td>${escHtml(ev.__derivedHoliday ? "Horas feriado · automático" : labelFor(ev.tipo))}</td><td>${escHtml(qtyLabel(ev))}</td><td>${escHtml(hoursLabel(ev))}</td><td>${escHtml(ev.motivo || ev.observacion || 'Sin detalle')}</td></tr>`).join('')}</tbody></table></div></section>`).join('') || '<div class="empty">Sin detalle de eventos.</div>';
       const monthName = window.MONTHS_ES?.[r.m-1] || String(r.m);
       document.getElementById('modalRoot').innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(1240px,100%);max-height:92vh;overflow:auto"><div class="row-between"><div><h3>Informe mensual · Turnos y Novedades</h3><div class="muted">${escHtml(monthName)} ${r.y}</div></div><button class="btn" onclick="closeModal()">Cerrar</button></div>${technical()?'<div class="muted">Informe personal · solo tus registros</div>':`<label class="v1524-report-user-filter">Colaborador<select class="field" onchange="v1524FilterTurnReport(this.value)"><option value="">Todos los colaboradores</option>${r.rows.map(row=>`<option value="${escHtml(row.uid)}">${escHtml(row.nombre)}</option>`).join('')}</select></label>`}<h4>Glosa</h4>${reportLegendHtml()}<h4>Resumen calendario</h4><div id="v1524ReportCalendars" class="v1524-report-calendars"></div><h4>Resumen de eventos por colaborador</h4><div class="muted">El resumen muestra únicamente cantidades por tipo de evento. El detalle se presenta agrupado por colaborador.</div><div class="v1524-report-summary"><table id="v1524ReportSummaryTable"><thead><tr><th>Colaborador</th><th>Enc. dentro turno</th><th>Enc. fuera turno</th><th>Suspendido encierro</th><th>Días adicionales</th><th>Horas extra</th><th>Horas feriado</th><th>Vacaciones</th><th>Lic. médica</th><th>Falta / ausencia</th><th>Otros</th></tr></thead><tbody>${summaryRows}</tbody><tfoot></tfoot></table></div><h4 style="margin-top:18px">Listado de eventos con detalle</h4><div class="v1524-detail-groups">${detail}</div><div class="actions" style="margin-top:18px"><button class="btn" onclick="v1516ExportTurnReportExcel()">Exportar Excel</button><button class="btn primary" onclick="v1516ExportTurnReportPdf()">Generar PDF</button></div></div></div>`;
       window.v1524FilterTurnReport(technical()?detailUid():'');

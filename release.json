@@ -1,10 +1,10 @@
 {
   "app": "Stainher App",
   "version": "V15.24",
-  "revision": "R440",
-  "build": "20261230-r440-supervisores",
+  "revision": "R441",
+  "build": "20261231-r441-hf-malla",
   "path": "./",
-  "publishedAt": "2026-12-30",
+  "publishedAt": "2026-12-31",
   "operationalStatus": {
     "status": "base funcional confirmada",
     "confirmedBy": "Ismael Gálvez",

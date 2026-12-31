@@ -350,5 +350,5 @@
     window.addEventListener('stainher:modules-ready',()=>setTimeout(()=>{patchLoader();attach();decorate()},0));
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
-  window.STAINHER_TURNOS_GLOSS_EVENTS={build:BUILD,ready:true};
+  window.STAINHER_TURNOS_GLOSS_EVENTS={build:BUILD,ready:true,derivedHolidayEvents};
 })();
