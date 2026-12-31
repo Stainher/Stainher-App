@@ -29,5 +29,17 @@ async function check(turno_base,tipo,hours,estado_publicacion='publicado'){
  db.dotacion_contrato=[{user_id,fecha_desvinculacion:fecha}];
  await check('A','permiso',0);
  assert.equal((await window.v1516TurnMonthlyRows()).rows[0].eventos.length,1);
+ db.dotacion_contrato=[{user_id,estado:'inactivo',fecha_desvinculacion:'2026-12-28'},{user_id:'2',estado:'activo'}];
+ db.turnos_malla_v1512.push({...db.turnos_malla_v1512[0],user_id:'2'});
+ db.turnos_novedades_v15=[{user_id,tipo:'hora_extra',fecha_inicio:fecha,cantidad:3}];
+ const active=await window.v1516TurnMonthlyRows();
+ assert.deepEqual(Array.from(active.rows,r=>r.uid),['2']);
+ assert.equal(active.total.hf,12);
+ assert.equal(active.total.he,0);
+ window.state.v1520TurnData={selection:'inactive',range:{start:'2026-12-01'},people:[{user_id}]};
+ const history=await window.v1516TurnMonthlyRows();
+ assert.deepEqual(Array.from(history.rows,r=>r.uid),[user_id]);
+ assert.equal(history.total.hf,12);
+ assert.equal(history.total.he,3);
  console.log('HF malla e informe OK');
 })();
