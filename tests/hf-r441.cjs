@@ -44,5 +44,35 @@ async function check(turno_base,tipo,hours,estado_publicacion='publicado'){
  assert.deepEqual(Array.from(history.rows,r=>r.uid),[user_id]);
  assert.equal(history.total.hf,12);
  assert.equal(history.total.he,3);
+ // El informe usa la selección de la malla, incluso personas sin turnos.
+ const grid=window.state.v1520TurnData={
+   range:{start:'2026-12-01',end:'2026-12-31'},
+   people:[{user_id:'4',nombre:'Sin turno'},{user_id:'2',nombre:'En turno'}],
+   shifts:db.turnos_malla_v1512,holidays:db.feriados_vacaciones,events:[]
+ };
+ window.sb.from=()=>{throw Error('El informe no debe consultar otra nómina')};
+ const report=window.v1516TurnMonthlyRows;
+ assert.deepEqual(Array.from((await report()).rows,r=>r.uid),['4','2']);
+ assert.equal((await report()).total.hf,12);
+ const event={id:'hf',user_id:'2',fecha_inicio:fecha,fecha_fin:fecha,tipo:'feriado',cantidad:5};
+ grid.events=[event];
+ assert.equal((await report()).total.hf,5);
+ window.sb.from=()=>({update:changes=>({eq:(_,id)=>{assert.equal(id,event.id);Object.assign(event,changes)}})});
+ await window.v1524RemoveEvent(event.id);
+ assert.ok(window.v1524IsExcludedHF(event));
+ grid.hfExclusions=[event];grid.events=[];
+ const removed=await report();
+ assert.equal(removed.total.hf,0);
+ assert.equal(removed.rows[1].eventos.length,0);
+ grid.hfExclusions=[];
+ grid.events=[{user_id:'2',tipo:'permiso',fecha_inicio:fecha,fecha_fin:'2026-12-27'}];
+ const permit=await report();
+ assert.equal(permit.total.permisos,3);
+ assert.equal(permit.total.faltas,0);
+ assert.equal(permit.total.hf,0);
+ grid.events=[];
+ assert.equal((await report()).total.hf,12);
+ grid.holidays=[];
+ assert.equal((await report()).total.hf,0);
  console.log('HF malla e informe OK');
 })();

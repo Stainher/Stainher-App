@@ -363,7 +363,9 @@
       if(typeof window.v1520LoadTurnData!=='function')throw new Error('No está disponible la capa de datos de Turnos.');
       const loadStart=performance.now();
       const [loaded]=await Promise.all([window.v1520LoadTurnData(),loadHpNavigation()]);
-      const d={...loaded,events:(loaded.events||[]).filter(eventVisible)};
+      const events=(loaded.events||[]).filter(eventVisible);
+      const excluded=e=>window.v1524IsExcludedHF?.(e);
+      const d={...loaded,events:events.filter(e=>!excluded(e)),hfExclusions:events.filter(excluded)};
       if(token!==seq)return;
       const loadMs=Math.round(performance.now()-loadStart);window.state.v1520TurnData=d;window.state.v1512TurnData=d;
       const y=Number(window.state.turnYearV1512),m=Number(window.state.turnMonthV1512),idx=makeIndexes(d,y,m),edit=canEdit()&&!d.selection;

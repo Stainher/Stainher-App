@@ -1,8 +1,8 @@
 {
   "app": "Stainher App",
   "version": "V15.24",
-  "revision": "R442",
-  "build": "20261231-r442-dotacion-activa",
+  "revision": "R443",
+  "build": "20261231-r443-malla",
   "path": "./",
   "publishedAt": "2026-12-31",
   "operationalStatus": {

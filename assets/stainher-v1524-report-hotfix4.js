@@ -34,7 +34,12 @@
       {code:'SE',label:'Suspendido por encierro',value:t.suspendido,unit:'eventos'},
       {code:'DA',label:'Día extra (DA)',value:t.diasAdicionales,unit:'días'},
       {code:'HE',label:'Horas extra',value:t.he,unit:'h'},
-      {code:'HF',label:'Horas feriado',value:t.hf,unit:'h'}
+      {code:'HF',label:'Horas feriado',value:t.hf,unit:'h'},
+      {code:'P',label:'Permisos',value:t.permisos,unit:'días'},
+      {code:'V',label:'Vacaciones',value:t.vacaciones,unit:'días'},
+      {code:'LM',label:'Licencias médicas',value:t.licencias,unit:'días'},
+      {code:'F',label:'Faltas',value:t.faltas,unit:'días'},
+      {code:'Otros',label:'Otras novedades',value:t.otros,unit:'eventos'}
     ];
   }
 
@@ -240,7 +245,7 @@
     for(const row of r.rows){
       const permits=new Set(),absences=new Set();
       for(const ev of row.eventos||[]){
-        const tipo=String(ev.tipo||'').trim().toLowerCase();
+        const tipo=String(ev.tipo||'').trim().toLowerCase().replace(/^permiso_ausencia$/,'permiso');
         if(tipo!=='permiso'&&tipo!=='falta')continue;
         const a=String(ev.fecha_inicio||'').slice(0,10),b=String(ev.fecha_fin||ev.fecha_inicio||'').slice(0,10);
         if(!/^\d{4}-\d{2}-\d{2}$/.test(a)||!/^\d{4}-\d{2}-\d{2}$/.test(b))continue;
@@ -248,6 +253,7 @@
         const target=tipo==='permiso'?permits:absences;
         for(let day=first;day<=last;day.setUTCDate(day.getUTCDate()+1)){
           const date=day.toISOString().slice(0,10);
+          if(row.fechaDesvinculacion&&date>=row.fechaDesvinculacion)break;
           if(Number(date.slice(0,4))===Number(r.y)&&Number(date.slice(5,7))===Number(r.m))target.add(date);
         }
       }
@@ -396,8 +402,15 @@
     }
   }
 
+  function selectedExport(){
+    const report=window.state?.v1516TurnReport;
+    if(!report)return null;
+    normalizePermitCounts(report);
+    const rows=selectedReportRows(report);
+    return {...report,rows,total:sumRows(rows)};
+  }
   function exportExcel(){
-    const r=window.state?.v1516TurnReport;if(!r||!window.XLSX)return;normalizePermitCounts(r);
+    const r=selectedExport();if(!r||!window.XLSX)return;
     const summary=[...r.rows.map(x=>({'Colaborador':x.nombre,'Encierro dentro de turno':x.encDentro,'Encierro fuera de turno':x.encFuera,'Suspendido por encierro':x.suspendido,'Día extra (DA)':x.diasAdicionales,'Horas extra':x.he,'Horas feriado':x.hf,'Vacaciones':x.vacaciones,'Licencia médica':x.licencias,'Permisos':x.permisos||0,'Falta / ausencia':x.faltas,'Otros':x.otros})),{'Colaborador':'TOTAL GENERAL','Encierro dentro de turno':r.total.encDentro,'Encierro fuera de turno':r.total.encFuera,'Suspendido por encierro':r.total.suspendido,'Día extra (DA)':r.total.diasAdicionales,'Horas extra':r.total.he,'Horas feriado':r.total.hf,'Vacaciones':r.total.vacaciones,'Licencia médica':r.total.licencias,'Permisos':r.total.permisos||0,'Falta / ausencia':r.total.faltas,'Otros':r.total.otros}];
     const ops=totals(r).map(x=>({'Código':x.code,'Evento':x.label,'Total':x.value,'Unidad':x.unit}));
     const detail=[];r.rows.forEach(g=>g.eventos.forEach(ev=>detail.push({'Colaborador':g.nombre,'Fecha / rango':evRange(ev),'Turno base':ev.turno_base||'','Tipo de evento':eventLabel(ev.tipo),'Cantidad':Number(ev.cantidad||0),'Unidad':ev.unidad||'','Hora inicio':String(ev.hora_inicio||'').slice(0,5),'Hora término':String(ev.hora_fin||'').slice(0,5),'Detalle / motivo':ev.motivo||ev.observacion||''})));
@@ -405,7 +418,7 @@
   }
 
   function exportPdf(){
-    const r=window.state?.v1516TurnReport;normalizePermitCounts(r);const C=typeof window.ensurePdf==='function'?window.ensurePdf():null;if(!r||!C)return window.toast?.('No se pudo cargar el generador PDF.','error');
+    const r=selectedExport();const C=typeof window.ensurePdf==='function'?window.ensurePdf():null;if(!r||!C)return window.toast?.('No se pudo cargar el generador PDF.','error');
     const doc=new C({orientation:'landscape',unit:'mm',format:'a4'}),month=window.MONTHS_ES?.[r.m-1]||String(r.m);window.pdfHeader?.(doc,'Informe Mensual de Turnos y Novedades',`${month} ${r.y}`);doc.setFontSize(10);doc.text('Resumen de eventos por colaborador',14,43);
     doc.autoTable({startY:47,head:[['Colaborador','Enc. dentro','Enc. fuera','Suspendido','Día extra (DA)','H. extra','H. feriado','Vac.','Lic. med.','Permisos','Faltas','Otros']],body:[...r.rows.map(x=>[x.nombre,x.encDentro,x.encFuera,x.suspendido,x.diasAdicionales,x.he.toFixed(1),x.hf.toFixed(1),x.vacaciones,x.licencias,x.permisos||0,x.faltas,x.otros]),['TOTAL GENERAL',r.total.encDentro,r.total.encFuera,r.total.suspendido,r.total.diasAdicionales,r.total.he.toFixed(1),r.total.hf.toFixed(1),r.total.vacaciones,r.total.licencias,r.total.permisos||0,r.total.faltas,r.total.otros]],styles:{fontSize:6.7,cellPadding:1.8,textColor:[25,31,40]},headStyles:{fillColor:[35,43,54],textColor:[255,255,255]}});
     let y=(doc.lastAutoTable?.finalY||70)+7;doc.setFontSize(9);doc.setFont(undefined,'bold');doc.text('Totales operativos del período',14,y);doc.setFont(undefined,'normal');doc.autoTable({startY:y+3,head:[['ET','EF','SE','Día extra (DA)','HE','HF']],body:[[r.total.encDentro,r.total.encFuera,r.total.suspendido,r.total.diasAdicionales,`${r.total.he.toFixed(1)} h`,`${r.total.hf.toFixed(1)} h`]],styles:{fontSize:8,cellPadding:2,textColor:[25,31,40]},headStyles:{fillColor:[49,61,74],textColor:[255,255,255]}});

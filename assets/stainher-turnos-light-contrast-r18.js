@@ -136,7 +136,7 @@
     const map=new Map();
     const database=Array.isArray(data?.holidays)?data.holidays:[];
     database.forEach(item=>{const date=String(item?.fecha||''),name=String(item?.nombre||'Feriado');if(date)map.set(date,name)});
-    if(!map.size){
+    if(!Array.isArray(data?.holidays)){
       fallbackHolidayEntries().forEach(item=>{const date=String(item?.[0]||''),name=String(item?.[1]||'Feriado');if(date)map.set(date,name)});
     }
     if(!data?.range)return map;
@@ -146,7 +146,7 @@
   function derivedHolidayEvents(data){
     if(!data?.range)return [];
     const holidays=holidayMap(data);if(!holidays.size)return [];
-    const realEvents=Array.isArray(data.events)?data.events:[];
+    const realEvents=[...(data.events||[]),...(data.hfExclusions||[])];
     const shifts=Array.isArray(data.shifts)?data.shifts:[];
     const out=[];
     for(const sh of shifts){
